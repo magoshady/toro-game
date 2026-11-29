@@ -23,3 +23,10 @@ describe("identityStatusAfterAdd", () => {
   it("awards a live bull on its own", () => expect(identityStatusAfterAdd("live_bull", 1, false)).toBe("awarded"));
   it("holds an ambiguous live bull", () => expect(identityStatusAfterAdd("live_bull", 1, true)).toBe("pending"));
 });
+
+describe("suggestWinner same-player tie (review #3)", () => {
+  it("picks the lower submission id when one player's two photos share a timestamp", () => {
+    const cands = [c(7, 10, "2026-05-02T00:00:00Z"), c(5, 10, "2026-05-02T00:00:00Z")];
+    expect(suggestWinner(cands)).toEqual({ winner: cands[1], tie: false });
+  });
+});
