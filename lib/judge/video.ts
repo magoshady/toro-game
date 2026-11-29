@@ -119,7 +119,9 @@ export function evaluateVideoMetadata(
   const make = (t["com.apple.quicktime.make"] ?? t["com.android.manufacturer"] ?? t.make ?? "").trim();
   const model = (t["com.apple.quicktime.model"] ?? t["com.android.model"] ?? t.model ?? "").trim();
   const flags: VideoFlag[] = [];
-  if (!make || !model) flags.push("video_no_device");
+  // iOS Safari re-saves picked videos and drops make/model/location, but keeps its own recording-time tag:
+  // that tag is good evidence of an iPhone original, so only flag clips that have neither.
+  if (!make || !model) { if (!local) flags.push("video_no_device"); }
   else {
     if (!PHONE_MAKES.some((p) => make.toLowerCase().includes(p))) flags.push("non_phone_make");
     if (ctx.playerKnownModels.length > 0 && !ctx.playerKnownModels.includes(`${make} ${model}`)) flags.push("new_device_for_player");

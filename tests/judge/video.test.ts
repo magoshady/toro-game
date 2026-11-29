@@ -79,3 +79,14 @@ describe("evaluateVideoMetadata", () => {
     expect(r).toMatchObject({ ok: true, make: "", model: "", flags: ["video_no_device"] });
   });
 });
+
+describe("iOS browser re-saves videos (real case)", () => {
+  it("doesn't flag an iPhone clip that lost make/model but kept its iPhone recording time", () => {
+    const r = evaluateVideoMetadata({
+      tags: { creation_time: "2026-11-29T21:19:59.000000Z", "com.apple.quicktime.creationdate": "2026-02-22T13:07:32+08:00", major_brand: "qt" },
+      durationS: 16.64,
+    }, ctx);
+    expect(r).toMatchObject({ ok: true, flags: [] });
+    if (r.ok) expect(r.takenAtUtc.toISOString()).toBe("2026-02-22T05:07:32.000Z");
+  });
+});
