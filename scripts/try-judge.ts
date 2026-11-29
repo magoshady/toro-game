@@ -1,4 +1,5 @@
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: [".env.local", ".env"], quiet: true });
 import fs from "node:fs";
 import { preparePreview } from "../lib/judge/prepare";
 import { judgePhoto } from "../lib/judge/ai";

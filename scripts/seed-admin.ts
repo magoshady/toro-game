@@ -1,4 +1,5 @@
-import "dotenv/config";
+import { config } from "dotenv";
+config({ path: [".env.local", ".env"], quiet: true });
 import { eq } from "drizzle-orm";
 import { getDb, ensureDb, schema } from "../lib/db";
 import { hashPassword } from "../lib/auth/password";
