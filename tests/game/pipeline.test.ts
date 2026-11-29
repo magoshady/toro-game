@@ -188,3 +188,19 @@ describe("AI names a group that doesn't exist (review #2)", () => {
     expect(row.flags).toContain("ai_unmatched_group");
   });
 });
+
+describe("stored preview (review #6)", () => {
+  it("stores the exact JPEG the AI judged as the photo's preview", async () => {
+    const o = await put("o1", fs.readFileSync("tests/fixtures/iphone-bull.heic"));
+    let judged: Buffer | null = null;
+    let stored: Buffer | null = null;
+    const d: PipelineDeps = {
+      ...deps(async (jpeg) => { judged = jpeg; return bull(); }),
+      storePreview: async (_userId, jpeg) => { stored = jpeg; return "preview-url"; },
+    };
+    const r = await processSubmission({ userId: ana, originalUrl: o }, d);
+    expect(stored).toBe(judged);
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, r.id!));
+    expect(row.previewUrl).toBe("preview-url");
+  });
+});

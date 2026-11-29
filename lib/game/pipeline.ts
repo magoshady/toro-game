@@ -10,9 +10,11 @@ export type PipelineDeps = {
   db: DB;
   fetchBlob: (url: string) => Promise<Buffer>;
   judge: (jpeg: Buffer, existingLabels: string[]) => Promise<JudgeOutcome>;
+  /** Saves the judged JPEG and returns its URL, so the preview is exactly what the AI saw. */
+  storePreview?: (userId: number, jpeg: Buffer) => Promise<string>;
 };
 
-export type PipelineInput = { userId: number; originalUrl: string; previewUrl: string };
+export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string };
 export type PipelineResult = { id: number | null; status: "accepted" | "pending" | "rejected"; reason: string };
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -93,7 +95,7 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const dup = await duplicateResult(db, hash);
   if (dup) return dup;
 
-  const base = { userId: input.userId, originalUrl: input.originalUrl, previewUrl: input.previewUrl, sha256: hash };
+  const base = { userId: input.userId, originalUrl: input.originalUrl, previewUrl: input.previewUrl ?? input.originalUrl, sha256: hash };
 
   const insert = async (row: Partial<typeof schema.submissions.$inferInsert> & { status: PipelineResult["status"]; reason: string }, after?: (tx: Tx, id: number) => Promise<void>): Promise<PipelineResult> => {
     try {
@@ -130,9 +132,10 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
 
   const labels = (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "live_bull"))).map((l) => l.label);
   const outcome = await deps.judge(jpeg, labels);
+  const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, jpeg) : base.previewUrl;
 
   const common = {
-    dhash: hashHex, takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
+    previewUrl, dhash: hashHex, takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
     lat: meta.lat, lng: meta.lng, metadata, flags: meta.flags as string[],
   };
 

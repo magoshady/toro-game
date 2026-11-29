@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
-import { makePreview } from "@/lib/client/preview";
 
 type Item = {
   key: string;
@@ -24,9 +23,10 @@ export function UploadQueue({ userId }: { userId: number }) {
 
   async function processOne(key: string, file: File) {
     try {
-      patch(key, { stage: "preparing" });
-      const preview = await makePreview(file);
-      patch(key, { thumb: URL.createObjectURL(preview) });
+      if (/\.dng$/i.test(file.name) || /dng/i.test(file.type)) {
+        throw new Error("RAW (DNG) photos can't be judged — turn off ProRAW for toro shots, or export this one as JPEG.");
+      }
+      patch(key, { stage: "preparing", thumb: URL.createObjectURL(file) });
 
       const t = await fetch("/api/upload-ticket", { method: "POST" });
       if (!t.ok) throw new Error((await t.json()).error ?? "Could not start upload");
@@ -37,15 +37,12 @@ export function UploadQueue({ userId }: { userId: number }) {
       const original = await upload(`u${userId}/${safe(file.name)}`, file, {
         access: "private", handleUploadUrl: "/api/upload", clientPayload, multipart: file.size > 8 * 1024 * 1024,
       });
-      const previewBlob = await upload(`u${userId}/preview-${safe(file.name)}.jpg`, preview, {
-        access: "private", handleUploadUrl: "/api/upload", clientPayload, contentType: "image/jpeg",
-      });
 
       patch(key, { stage: "checking" });
       const res = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ originalUrl: original.url, previewUrl: previewBlob.url, ticket }),
+        body: JSON.stringify({ originalUrl: original.url, ticket }),
       });
       const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
@@ -102,7 +99,7 @@ function QueueRow({ item }: { item: Item }) {
     <li className="flex gap-3 items-center rounded-xl bg-white p-3 shadow-sm">
       {item.thumb ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.thumb} alt="" className="h-16 w-16 rounded-lg object-cover" />
+        <img src={item.thumb} alt="" className="h-16 w-16 rounded-lg object-cover bg-black/5" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />
       ) : (
         <div className="h-16 w-16 rounded-lg bg-black/5" />
       )}
