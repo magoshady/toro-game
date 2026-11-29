@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { upload } from "@vercel/blob/client";
+import { uploadPresigned } from "@vercel/blob/client";
 
 type Item = {
   key: string;
@@ -34,7 +34,7 @@ export function UploadQueue({ userId }: { userId: number }) {
       const clientPayload = JSON.stringify({ ticket });
 
       patch(key, { stage: "uploading" });
-      const original = await upload(`u${userId}/${safe(file.name)}`, file, {
+      const original = await uploadPresigned(`u${userId}/${crypto.randomUUID()}-${safe(file.name)}`, file, {
         access: "private", handleUploadUrl: "/api/upload", clientPayload, multipart: file.size > 8 * 1024 * 1024,
       });
 
