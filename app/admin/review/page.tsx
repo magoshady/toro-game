@@ -1,0 +1,45 @@
+import { loadReviewQueue } from "@/lib/admin/queries";
+import { ActionForm } from "@/components/admin/ActionForm";
+import { MemberCard } from "@/components/admin/MemberCard";
+import { overrideAction } from "../actions";
+
+const field = "rounded-lg border border-black/15 px-2 py-1.5 text-sm bg-white w-full";
+
+export default async function ReviewPage() {
+  const queue = await loadReviewQueue();
+  return (
+    <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="font-display text-4xl">Review queue</h2>
+        <p className="text-sm text-black/60">Photos the AI wasn&apos;t sure about, couldn&apos;t judge, or that were flagged (unknown camera, new phone).</p>
+      </div>
+      {queue.length === 0 && <p className="text-black/50">All clear.</p>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        {queue.map(({ s, who }) => {
+          const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string };
+          return (
+            <MemberCard key={s.id} s={s} who={who}>
+              <span className="text-xs font-semibold">{s.status === "pending" ? "Waiting for your call" : "Accepted, but flagged"}</span>
+              <ActionForm action={overrideAction} className="flex flex-col gap-2 mt-2">
+                <input type="hidden" name="submissionId" value={s.id} />
+                <input name="label" defaultValue={ai.identity ?? ""} placeholder="Which bull? e.g. Osborne bull" className={field} />
+                <select name="kind" defaultValue={ai.kind && ai.kind !== "none" ? ai.kind : "object"} className={field}>
+                  <option value="live_bull">Live bull (each photo scores)</option>
+                  <option value="logo">Logo / brand</option>
+                  <option value="word">Word</option>
+                  <option value="artwork">Artwork</option>
+                  <option value="object">Object</option>
+                </select>
+                <input name="reason" required placeholder="Reason shown to the player" className={field} />
+                <div className="flex gap-2">
+                  <button name="decision" value="accepted" className="flex-1 rounded-lg bg-toro-neon py-1.5 font-semibold">Accept</button>
+                  <button name="decision" value="rejected" className="flex-1 rounded-lg bg-toro-rec text-white py-1.5 font-semibold">Reject</button>
+                </div>
+              </ActionForm>
+            </MemberCard>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,54 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth/session";
+import * as admin from "@/lib/admin/actions";
+import type { IdentityKind } from "@/lib/db/schema";
+
+export type ActionState = { error?: string; ok?: string } | undefined;
+
+async function run(fn: () => Promise<unknown>, ok: string): Promise<ActionState> {
+  try {
+    await fn();
+    revalidatePath("/admin", "layout");
+    revalidatePath("/tally");
+    return { ok };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+const num = (f: FormData, k: string) => Number(f.get(k));
+const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+export async function confirmWinnerAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.confirmWinner(getDb(), me, num(f, "identityId"), num(f, "submissionId"), txt(f, "note") || undefined), "Point awarded");
+}
+export async function mergeAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.mergeIdentities(getDb(), me, num(f, "keepId"), num(f, "mergeId")), "Groups merged");
+}
+export async function splitAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.splitSubmission(getDb(), me, num(f, "submissionId")), "Moved to its own group");
+}
+export async function renameAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.renameIdentity(getDb(), me, num(f, "identityId"), txt(f, "label")), "Renamed");
+}
+export async function overrideAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  const decision = txt(f, "decision") === "accepted" ? "accepted" : "rejected";
+  const label = txt(f, "label");
+  const kind = txt(f, "kind") as IdentityKind;
+  return run(
+    () => admin.overrideVerdict(getDb(), me, num(f, "submissionId"), decision, txt(f, "reason"), label ? { label, kind: kind || "object" } : undefined),
+    decision === "accepted" ? "Accepted" : "Rejected",
+  );
+}
+export async function revealAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.revealResults(me, txt(f, "value") === "true"), "Saved");
+}

@@ -16,6 +16,7 @@ export default async function TallyPage() {
         <h1 className="font-display text-5xl leading-none">TALLY</h1>
         {!revealed && <span className="text-xs bg-amber-300 rounded-full px-3 py-1">Only you (admin) can see this until results are revealed</span>}
       </div>
+      {revealed && <Link href="/log" className="text-sm underline">See every admin decision</Link>}
       <ol className="flex flex-col gap-2">
         {rows.map((r, i) => (
           <li key={r.userId}>
