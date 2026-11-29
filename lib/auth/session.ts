@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getIronSession } from "iron-session";
 import { eq } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import { getDb, ensureDb, schema } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "./guards";
 import { sessionPassword } from "./secret";
 
@@ -19,6 +19,7 @@ export async function getSession() {
 }
 
 export async function currentUser(): Promise<SessionUser | null> {
+  await ensureDb();
   const session = await getSession();
   if (!session.userId) return null;
   const [user] = await getDb()

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { eq } from "drizzle-orm";
-import { getDb, schema } from "../lib/db";
+import { getDb, ensureDb, schema } from "../lib/db";
 import { hashPassword } from "../lib/auth/password";
 import { normalizeUsername } from "../lib/auth/players";
 
@@ -8,6 +8,7 @@ async function main() {
   const username = normalizeUsername(process.env.ADMIN_USERNAME ?? "");
   const password = process.env.ADMIN_PASSWORD ?? "";
   if (password.length < 4) throw new Error("ADMIN_PASSWORD must be at least 4 characters");
+  await ensureDb();
   const db = getDb();
   const passwordHash = await hashPassword(password);
   const [existing] = await db.select().from(schema.users).where(eq(schema.users.username, username));
