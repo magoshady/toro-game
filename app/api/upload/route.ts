@@ -4,8 +4,11 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth/session";
 import { verifyTicket } from "@/lib/game/clock";
 
-const ALLOWED = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp"];
-const MAX_BYTES = 60 * 1024 * 1024;
+const ALLOWED = [
+  "image/jpeg", "image/png", "image/heic", "image/heif", "image/webp",
+  "video/quicktime", "video/mp4", "video/x-m4v", "video/3gpp",
+];
+const MAX_BYTES = 500 * 1024 * 1024; // videos up to 500 MB; photos are far smaller
 
 /**
  * Issues a short-lived presigned upload URL for one photo.

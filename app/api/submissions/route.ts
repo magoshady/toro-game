@@ -4,11 +4,13 @@ import { put } from "@vercel/blob";
 import { currentUser } from "@/lib/auth/session";
 import { verifyTicket } from "@/lib/game/clock";
 import { processSubmission } from "@/lib/game/pipeline";
-import { judgePhoto } from "@/lib/judge/ai";
-import { fetchBlob, blobBelongsTo } from "@/lib/blob";
+import { judgePhoto, judgeVideo } from "@/lib/judge/ai";
+import { fetchBlob, blobBelongsTo, presignedGet, blobSize } from "@/lib/blob";
 import { getDb } from "@/lib/db";
 
 export const maxDuration = 300;
+
+const VIDEO_EXT = /\.(mov|mp4|m4v|3gp)$/i;
 
 export async function POST(request: Request) {
   const user = await currentUser();
@@ -20,13 +22,17 @@ export async function POST(request: Request) {
   if (!originalUrl || !blobBelongsTo(originalUrl, user.id)) {
     return NextResponse.json({ error: "Bad upload" }, { status: 400 });
   }
+  const media = VIDEO_EXT.test(new URL(originalUrl).pathname) ? "video" : "photo";
   try {
     const result = await processSubmission(
-      { userId: user.id, originalUrl },
+      { userId: user.id, originalUrl, media },
       {
         db: getDb(),
         fetchBlob,
         judge: (jpeg, labels) => judgePhoto(jpeg, labels),
+        judgeVideo: (frames, labels) => judgeVideo(frames, labels),
+        videoSource: (url) => presignedGet(url),
+        videoSize: blobSize,
         storePreview: async (userId, jpeg) =>
           (await put(`u${userId}/preview-${randomUUID()}.jpg`, jpeg, { access: "private", contentType: "image/jpeg" })).url,
       },
@@ -34,6 +40,6 @@ export async function POST(request: Request) {
     return NextResponse.json(result);
   } catch (e) {
     console.error("submission failed", e);
-    return NextResponse.json({ error: "Something went wrong judging this photo — try again." }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong judging this — try again." }, { status: 500 });
   }
 }

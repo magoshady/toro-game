@@ -24,7 +24,7 @@ export default async function PlayerPointsPage({ params }: { params: Promise<{ u
       <ul className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {rows.map(({ s, i }) => (
           <VerdictCard key={s.id} id={s.id} outcome={{ label: "Point!", tone: "win" }} reason={s.reason}
-            takenAtUtc={s.takenAtUtc} label={i.label} device={s.make ? `${s.make} ${s.model}` : null} />
+            takenAtUtc={s.takenAtUtc} label={i.label} device={s.make ? `${s.make} ${s.model}` : null} media={s.media} durationS={s.durationS} />
         ))}
       </ul>
     </div>

@@ -61,3 +61,22 @@ describe("judge client limits (review #5)", () => {
     expect(c.maxRetries).toBe(1);
   });
 });
+
+describe("judgeVideo", () => {
+  it("sends every still as an image, tells Claude it's one clip, and returns the best frame", async () => {
+    const { judgeVideo } = await import("@/lib/judge/ai");
+    const { client, parse } = stubClient(() => ({ stop_reason: "end_turn", parsed_output: { ...verdict, best_frame: 3 } }));
+    const frames = [jpeg, jpeg, jpeg, jpeg];
+    const r = await judgeVideo(frames, ["Osborne bull"], client);
+    expect(r).toEqual({ kind: "verdict", result: { ...verdict, best_frame: 3 } });
+    const content = (parse.mock.calls[0][0] as { messages: { content: { type: string; text?: string }[] }[] }).messages[0].content;
+    expect(content.filter((c) => c.type === "image")).toHaveLength(4);
+    expect(content.at(-1)!.text).toMatch(/4 stills.*one phone video/);
+  });
+
+  it("sends a refused video to admin review", async () => {
+    const { judgeVideo } = await import("@/lib/judge/ai");
+    const { client } = stubClient(() => ({ stop_reason: "refusal", parsed_output: null }));
+    expect(await judgeVideo([jpeg], [], client)).toMatchObject({ kind: "needs_review" });
+  });
+});

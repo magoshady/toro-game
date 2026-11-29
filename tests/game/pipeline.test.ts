@@ -204,3 +204,53 @@ describe("stored preview (review #6)", () => {
     expect(row.previewUrl).toBe("preview-url");
   });
 });
+
+describe("videos", () => {
+  const clip = "tests/fixtures/iphone-clip.mov";
+  const forwarded = "tests/fixtures/whatsapp-clip.mp4";
+  function videoDeps(judgeVideo: PipelineDeps["judgeVideo"], stored: Buffer[] = []): PipelineDeps {
+    return {
+      db,
+      judge: async () => { throw new Error("photo judge must not be used for videos"); },
+      fetchBlob: async () => { throw new Error("videos must not be downloaded whole"); },
+      videoSource: async (url) => url,
+      videoSize: async (url) => fs.statSync(url).size,
+      judgeVideo,
+      storePreview: async (_u, jpeg) => { stored.push(jpeg); return `preview-${stored.length}`; },
+    };
+  }
+  const videoBull = (best = 2) => ({ kind: "verdict" as const, result: { ...(bull().kind === "verdict" ? (bull() as { result: JudgeResult }).result : ({} as JudgeResult)), kind: "live_bull" as const, identity: "Black bull in a paddock", best_frame: best } });
+
+  it("judges an iPhone clip from its stills, scores it, and uses the best still as the thumbnail", async () => {
+    let seen = 0;
+    const stored: Buffer[] = [];
+    const r = await processSubmission({ userId: ana, originalUrl: clip, media: "video" }, videoDeps(async (frames) => { seen = frames.length; return videoBull(2); }, stored));
+    expect(seen).toBe(10);
+    expect(r.status).toBe("accepted");
+    const [row] = await db.select().from(schema.submissions);
+    expect(row).toMatchObject({ media: "video", make: "Apple", model: "iPhone 15 Pro", previewUrl: "preview-1" });
+    expect(row.durationS).toBeCloseTo(31, 0);
+    expect(row.takenAtUtc!.toISOString()).toBe("2026-03-15T04:24:46.000Z");
+    const [ident] = await db.select().from(schema.identities);
+    expect(ident).toMatchObject({ status: "awarded", winnerSubmissionId: r.id });
+  });
+
+  it("rejects a forwarded clip with no recording date, without asking the AI", async () => {
+    const judgeVideo = vi.fn();
+    const r = await processSubmission({ userId: ana, originalUrl: forwarded, media: "video" }, videoDeps(judgeVideo));
+    expect(r.status).toBe("rejected");
+    expect(r.reason).toMatch(/No recording date/);
+    expect(judgeVideo).not.toHaveBeenCalled();
+  });
+
+  it("rejects the same video uploaded twice", async () => {
+    await processSubmission({ userId: ana, originalUrl: clip, media: "video" }, videoDeps(async () => videoBull()));
+    const r = await processSubmission({ userId: rodri, originalUrl: clip, media: "video" }, videoDeps(async () => videoBull()));
+    expect(r).toMatchObject({ status: "rejected", reason: "This exact video was already submitted by ana." });
+  });
+
+  it("rejects a file that isn't a video", async () => {
+    const r = await processSubmission({ userId: ana, originalUrl: "tests/fixtures/PHOTO-2026-08-27-18-05-27.jpg", media: "video" }, videoDeps(vi.fn()));
+    expect(r).toMatchObject({ status: "rejected", reason: "Couldn't read this video. Upload the original from your camera roll." });
+  });
+});

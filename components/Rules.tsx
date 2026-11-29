@@ -17,6 +17,7 @@ const photoRules: string[] = [
   "We check the photo's metadata: phone make and model, date and time taken, and location if it has one.",
   "iPhone: in the photo picker tap Options → Location so the photo keeps where it was taken. It isn't required, but it helps if there's a tie.",
   "RAW / ProRAW (DNG) files can't be judged. Use normal photos.",
+  "🎬 Videos count too: the original clip from your camera roll, recorded in 2026, up to 90 seconds (500 MB). The judge looks at stills from across the clip, so the bull just needs to show clearly at some point. Celebrating is allowed. A video scores like a photo: one point per bull.",
 ];
 
 export function Rules({ closesLabel }: { closesLabel: string }) {
@@ -64,7 +65,7 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
         </section>
 
         <section>
-          <h3 className="font-display text-2xl">THE PHOTO</h3>
+          <h3 className="font-display text-2xl">PHOTOS &amp; VIDEOS</h3>
           <ul className="list-disc pl-5 flex flex-col gap-1">
             {photoRules.map((r) => <li key={r}>{r}</li>)}
           </ul>

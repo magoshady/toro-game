@@ -3,7 +3,8 @@ import { schema, type DB } from "@/lib/db";
 import { readMetadata, evaluateMetadata } from "@/lib/judge/metadata";
 import { sha256, dHash, hamming, isInformativeHash, SAME_IMAGE_MAX_DISTANCE } from "@/lib/judge/hash";
 import { originalToJpeg } from "@/lib/judge/decode";
-import type { JudgeOutcome, JudgeResult } from "@/lib/judge/ai";
+import type { JudgeOutcome, JudgeResult, VideoJudgeResult } from "@/lib/judge/ai";
+import { probeVideo, evaluateVideoMetadata, extractFrames } from "@/lib/judge/video";
 import { identityStatusAfterAdd, suggestWinner } from "./identities";
 
 export type PipelineDeps = {
@@ -12,9 +13,13 @@ export type PipelineDeps = {
   judge: (jpeg: Buffer, existingLabels: string[]) => Promise<JudgeOutcome>;
   /** Saves the judged JPEG and returns its URL, so the preview is exactly what the AI saw. */
   storePreview?: (userId: number, jpeg: Buffer) => Promise<string>;
+  /** Videos: a path/URL ffmpeg can read with range requests (never downloaded whole), its size, and the video judge. */
+  videoSource?: (url: string) => Promise<string>;
+  videoSize?: (url: string) => Promise<number>;
+  judgeVideo?: (frames: Buffer[], existingLabels: string[]) => Promise<JudgeOutcome<VideoJudgeResult>>;
 };
 
-export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string };
+export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video" };
 export type PipelineResult = { id: number | null; status: "accepted" | "pending" | "rejected"; reason: string };
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -33,10 +38,10 @@ function isUniqueViolation(err: unknown): boolean {
   return false;
 }
 
-async function duplicateResult(db: DB, hash: string): Promise<PipelineResult | null> {
+async function duplicateResult(db: DB, hash: string, what = "photo"): Promise<PipelineResult | null> {
   const [dup] = await db.select({ userId: schema.submissions.userId }).from(schema.submissions).where(eq(schema.submissions.sha256, hash));
   if (!dup) return null;
-  return { id: null, status: "rejected", reason: `This exact photo was already submitted by ${await usernameOf(db, dup.userId)}.` };
+  return { id: null, status: "rejected", reason: `This exact ${what} was already submitted by ${await usernameOf(db, dup.userId)}.` };
 }
 
 /** Recompute an identity's status and suggested winner from its members. */
@@ -87,7 +92,57 @@ export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pi
   return identityId;
 }
 
+type Row = Partial<typeof schema.submissions.$inferInsert> & { status: PipelineResult["status"]; reason: string };
+
+function makeInsert(db: DB, base: { userId: number; originalUrl: string; previewUrl: string; sha256: string }, what: string) {
+  return async (row: Row, after?: (tx: Tx, id: number) => Promise<void>): Promise<PipelineResult> => {
+    try {
+      return await db.transaction(async (tx) => {
+        const [s] = await tx.insert(schema.submissions).values({ ...base, ...row }).returning({ id: schema.submissions.id });
+        if (after) await after(tx, s.id);
+        return { id: s.id, status: row.status, reason: row.reason };
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) return (await duplicateResult(db, base.sha256, what)) ?? { id: null, status: "rejected", reason: `This ${what} was already submitted.` };
+      throw err;
+    }
+  };
+}
+
+async function knownDevices(db: DB, userId: number) {
+  const known = await db
+    .selectDistinct({ make: schema.submissions.make, model: schema.submissions.model })
+    .from(schema.submissions)
+    .where(and(eq(schema.submissions.userId, userId), ne(schema.submissions.status, "rejected"), isNotNull(schema.submissions.make), ne(schema.submissions.make, "")));
+  return known.map((k) => `${k.make} ${k.model}`);
+}
+
+async function existingLabels(db: DB) {
+  return (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "live_bull"))).map((l) => l.label);
+}
+
+/** Turns the AI's verdict into a stored submission (shared by photos and videos). */
+async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
+  if (outcome.kind === "needs_review") {
+    return insert({ ...common, status: "pending", reason: `${outcome.why} The admin will review it.` });
+  }
+  const v = outcome.result;
+  const aiResult = v as unknown as Record<string, unknown>;
+  const rejected = !v.is_bull || REJECT_FLAGS.some((f) => v.flags[f]);
+  if (rejected) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
+  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
+    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...metaFlags, "ai_unmatched_group"] });
+  }
+  if (v.flags.ambiguous) {
+    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will make the final call.`, aiResult, flags: [...metaFlags, "ai_ambiguous"] });
+  }
+  return insert({ ...common, status: "accepted", reason: v.reason, aiResult }, async (tx, id) => {
+    await attachToIdentity(tx, id, v);
+  });
+}
+
 export async function processSubmission(input: PipelineInput, deps: PipelineDeps): Promise<PipelineResult> {
+  if (input.media === "video") return processVideo(input, deps);
   const { db } = deps;
   const original = await deps.fetchBlob(input.originalUrl);
   const hash = sha256(original);
@@ -96,26 +151,10 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   if (dup) return dup;
 
   const base = { userId: input.userId, originalUrl: input.originalUrl, previewUrl: input.previewUrl ?? input.originalUrl, sha256: hash };
-
-  const insert = async (row: Partial<typeof schema.submissions.$inferInsert> & { status: PipelineResult["status"]; reason: string }, after?: (tx: Tx, id: number) => Promise<void>): Promise<PipelineResult> => {
-    try {
-      return await db.transaction(async (tx) => {
-        const [s] = await tx.insert(schema.submissions).values({ ...base, ...row }).returning({ id: schema.submissions.id });
-        if (after) await after(tx, s.id);
-        return { id: s.id, status: row.status, reason: row.reason };
-      });
-    } catch (err) {
-      if (isUniqueViolation(err)) return (await duplicateResult(db, hash)) ?? { id: null, status: "rejected", reason: "This photo was already submitted." };
-      throw err;
-    }
-  };
+  const insert = makeInsert(db, base, "photo");
 
   const tags = await readMetadata(original);
-  const known = await db
-    .selectDistinct({ make: schema.submissions.make, model: schema.submissions.model })
-    .from(schema.submissions)
-    .where(and(eq(schema.submissions.userId, input.userId), ne(schema.submissions.status, "rejected"), isNotNull(schema.submissions.make)));
-  const meta = evaluateMetadata(tags, { playerKnownModels: known.map((k) => `${k.make} ${k.model}`) });
+  const meta = evaluateMetadata(tags, { playerKnownModels: await knownDevices(db, input.userId) });
   const metadata = JSON.parse(JSON.stringify(tags, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? undefined : v)));
   if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata });
 
@@ -126,11 +165,11 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const others = await db
     .select({ dhash: schema.submissions.dhash, userId: schema.submissions.userId })
     .from(schema.submissions)
-    .where(and(isNotNull(schema.submissions.dhash), inArray(schema.submissions.status, ["accepted", "pending"])));
+    .where(and(isNotNull(schema.submissions.dhash), inArray(schema.submissions.status, ["accepted", "pending"]), eq(schema.submissions.media, "photo")));
   const same = !isInformativeHash(hashHex) ? undefined : others.find((o) => isInformativeHash(o.dhash!) && hamming(o.dhash!, hashHex) <= SAME_IMAGE_MAX_DISTANCE);
   if (same) return { id: null, status: "rejected", reason: `Same image as one already submitted by ${await usernameOf(db, same.userId)}.` };
 
-  const labels = (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "live_bull"))).map((l) => l.label);
+  const labels = await existingLabels(db);
   const outcome = await deps.judge(jpeg, labels);
   const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, jpeg) : base.previewUrl;
 
@@ -138,21 +177,44 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
     previewUrl, dhash: hashHex, takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
     lat: meta.lat, lng: meta.lng, metadata, flags: meta.flags as string[],
   };
+  return settle(insert, common, meta.flags, outcome, labels);
+}
 
-  if (outcome.kind === "needs_review") {
-    return insert({ ...common, status: "pending", reason: `${outcome.why} The admin will review it.` });
-  }
-  const v = outcome.result;
-  const aiResult = v as unknown as Record<string, unknown>;
-  const rejected = !v.is_bull || REJECT_FLAGS.some((f) => v.flags[f]);
-  if (rejected) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
-  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
-    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...meta.flags, "ai_unmatched_group"] });
-  }
-  if (v.flags.ambiguous) {
-    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will make the final call.`, aiResult, flags: [...meta.flags, "ai_ambiguous"] });
-  }
-  return insert({ ...common, status: "accepted", reason: v.reason, aiResult }, async (tx, id) => {
-    await attachToIdentity(tx, id, v);
-  });
+const VIDEO_UNREADABLE = "Couldn't read this video. Upload the original from your camera roll.";
+
+async function processVideo(input: PipelineInput, deps: PipelineDeps): Promise<PipelineResult> {
+  const { db } = deps;
+  if (!deps.videoSource || !deps.videoSize || !deps.judgeVideo) throw new Error("Video support is not configured");
+  const src = await deps.videoSource(input.originalUrl);
+  const [probe, size] = await Promise.all([probeVideo(src), deps.videoSize(input.originalUrl)]);
+
+  // Identity of the file without downloading it: its own recording metadata + duration + byte size.
+  const t = probe.tags;
+  const videoKey = sha256(Buffer.from(["video", t["com.apple.quicktime.creationdate"] ?? t.creation_time ?? "", probe.durationS.toFixed(2), size].join("|")));
+  const dup = await duplicateResult(db, videoKey, "video");
+  if (dup) return dup;
+
+  const base = { userId: input.userId, originalUrl: input.originalUrl, previewUrl: input.originalUrl, sha256: videoKey };
+  const insert = makeInsert(db, base, "video");
+  const metadata = { ...t, durationS: probe.durationS, sizeBytes: size };
+
+  if (!probe.hasVideo || probe.durationS <= 0) return insert({ status: "rejected", reason: VIDEO_UNREADABLE, metadata, media: "video" });
+  const meta = evaluateVideoMetadata(probe, { playerKnownModels: await knownDevices(db, input.userId) });
+  if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata, media: "video", durationS: probe.durationS });
+
+  const frames = await extractFrames(src, probe.durationS);
+  if (!frames.length) return insert({ status: "rejected", reason: VIDEO_UNREADABLE, metadata, media: "video", durationS: probe.durationS });
+
+  const labels = await existingLabels(db);
+  const outcome = await deps.judgeVideo(frames, labels);
+  const best = outcome.kind === "verdict" ? Math.min(Math.max(0, Math.round(outcome.result.best_frame)), frames.length - 1) : Math.floor(frames.length / 2);
+  const thumb = frames[best];
+  const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, thumb) : base.previewUrl;
+
+  const common = {
+    media: "video" as const, durationS: probe.durationS, previewUrl, dhash: await dHash(thumb),
+    takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
+    lat: meta.lat, lng: meta.lng, metadata, flags: meta.flags as string[],
+  };
+  return settle(insert, common, meta.flags, outcome as JudgeOutcome<JudgeResult>, labels);
 }

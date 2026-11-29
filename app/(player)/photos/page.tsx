@@ -27,7 +27,7 @@ export default async function MyPhotosPage() {
         <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {rows.map(({ s, i, a }) => (
             <VerdictCard key={s.id} id={s.id} outcome={photoOutcome(s, i)} reason={s.reason} takenAtUtc={s.takenAtUtc}
-              label={i?.label} device={s.make ? `${s.make} ${s.model}` : null} appeal={a} canAppeal />
+              label={i?.label} device={s.make ? `${s.make} ${s.model}` : null} appeal={a} canAppeal media={s.media} durationS={s.durationS} />
           ))}
         </ul>
       )}

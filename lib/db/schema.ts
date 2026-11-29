@@ -7,6 +7,7 @@ export const roleEnum = pgEnum("role", ["player", "admin"]);
 export const identityKindEnum = pgEnum("identity_kind", ["live_bull", "logo", "word", "artwork", "object"]);
 export const identityStatusEnum = pgEnum("identity_status", ["awarded", "pending"]);
 export const submissionStatusEnum = pgEnum("submission_status", ["rejected", "pending", "accepted"]);
+export const mediaEnum = pgEnum("media", ["photo", "video"]);
 
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
@@ -34,6 +35,8 @@ export const identities = pgTable("identities", {
 export const submissions = pgTable("submissions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => users.id),
+  media: mediaEnum("media").notNull().default("photo"),
+  durationS: real("duration_s"),
   originalUrl: text("original_url").notNull(),
   previewUrl: text("preview_url").notNull(),
   sha256: text("sha256").notNull().unique(),

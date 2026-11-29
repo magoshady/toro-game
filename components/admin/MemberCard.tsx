@@ -1,14 +1,18 @@
 import { formatSydney } from "@/lib/time";
 import { MapLink } from "./MapLink";
+import { MediaThumb } from "../MediaThumb";
 import type { Submission } from "@/lib/db/schema";
 
 export function MemberCard({ s, who, highlight, children }: { s: Submission; who: string; highlight?: boolean; children?: React.ReactNode }) {
   return (
     <div className={`rounded-xl bg-white overflow-hidden shadow-sm flex flex-col ${highlight ? "ring-4 ring-toro-neon" : ""}`}>
-      <a href={`/api/photos/${s.id}?v=original`} target="_blank" rel="noreferrer">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/api/photos/${s.id}`} alt="" loading="lazy" className="aspect-square w-full object-cover bg-black/5" />
-      </a>
+      {s.media === "video" ? (
+        <MediaThumb id={s.id} media="video" durationS={s.durationS} />
+      ) : (
+        <a href={`/api/photos/${s.id}?v=original`} target="_blank" rel="noreferrer">
+          <MediaThumb id={s.id} />
+        </a>
+      )}
       <div className="p-3 text-sm flex flex-col gap-1">
         <strong>{who}</strong>
         <span>{formatSydney(s.takenAtUtc)} Sydney</span>
