@@ -1,0 +1,71 @@
+import {
+  pgTable, serial, text, timestamp, integer, real, jsonb, pgEnum,
+} from "drizzle-orm/pg-core";
+
+export const roleEnum = pgEnum("role", ["player", "admin"]);
+export const identityKindEnum = pgEnum("identity_kind", ["live_bull", "logo", "word", "artwork", "object"]);
+export const identityStatusEnum = pgEnum("identity_status", ["awarded", "pending"]);
+export const submissionStatusEnum = pgEnum("submission_status", ["rejected", "pending", "accepted"]);
+
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: roleEnum("role").notNull().default("player"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const identities = pgTable("identities", {
+  id: serial("id").primaryKey(),
+  kind: identityKindEnum("kind").notNull(),
+  label: text("label").notNull(),
+  status: identityStatusEnum("status").notNull().default("pending"),
+  winnerSubmissionId: integer("winner_submission_id"),
+  decidedBy: integer("decided_by").references(() => users.id),
+  decisionNote: text("decision_note"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const submissions = pgTable("submissions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id),
+  originalUrl: text("original_url").notNull(),
+  previewUrl: text("preview_url").notNull(),
+  sha256: text("sha256").notNull().unique(),
+  dhash: text("dhash"),
+  takenAtLocal: text("taken_at_local"),
+  takenAtUtc: timestamp("taken_at_utc", { withTimezone: true }),
+  make: text("make"),
+  model: text("model"),
+  lat: real("lat"),
+  lng: real("lng"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  status: submissionStatusEnum("status").notNull(),
+  reason: text("reason").notNull(),
+  aiResult: jsonb("ai_result").$type<Record<string, unknown> | null>(),
+  flags: jsonb("flags").$type<string[]>().notNull().default([]),
+  identityId: integer("identity_id").references(() => identities.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const auditLog = pgTable("audit_log", {
+  id: serial("id").primaryKey(),
+  actorId: integer("actor_id").notNull().references(() => users.id),
+  action: text("action").notNull(),
+  target: text("target").notNull(),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  note: text("note"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const settings = pgTable("settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+export type User = typeof users.$inferSelect;
+export type Identity = typeof identities.$inferSelect;
+export type Submission = typeof submissions.$inferSelect;
+export type IdentityKind = Identity["kind"];
