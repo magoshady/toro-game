@@ -23,9 +23,9 @@ export default async function GroupsPage() {
             <span className={`font-display text-xl px-3 rounded-full ${identity.status === "pending" ? "bg-amber-300" : "bg-toro-neon"}`}>
               {identity.status === "pending" ? "NEEDS YOUR CALL" : "AWARDED"}
             </span>
-            <ActionForm action={renameAction} className="flex gap-2 items-center">
+            <ActionForm action={renameAction} className="flex gap-2 items-center flex-1 min-w-0">
               <input type="hidden" name="identityId" value={identity.id} />
-              <input name="label" defaultValue={identity.label} className={`${field} font-semibold w-72`} />
+              <input name="label" defaultValue={identity.label} className={`${field} font-semibold w-full sm:w-72 min-w-0`} />
               <button className="text-sm underline">Rename</button>
             </ActionForm>
             <span className="text-xs text-black/50">{identity.kind.replace("_", " ")}</span>
