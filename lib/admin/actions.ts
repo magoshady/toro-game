@@ -43,9 +43,8 @@ export async function mergeIdentities(db: DB, actor: SessionUser, keepId: number
     await tx.update(schema.submissions).set({ identityId: keepId }).where(eq(schema.submissions.identityId, mergeId));
     await tx.delete(schema.identities).where(eq(schema.identities.id, mergeId));
     await refreshIdentity(tx, keepId);
-    await tx.update(schema.identities).set({ status: "pending" }).where(eq(schema.identities.id, keepId));
     await writeAudit(tx, { actorId: actor.id, action: "merge_identities", target: `identity:${keepId}`,
-      before: { keep: snap(keep), merged: snap(gone) }, after: { status: "pending" }, note });
+      before: { keep: snap(keep), merged: snap(gone) }, after: { status: "awarded" }, note });
   });
 }
 

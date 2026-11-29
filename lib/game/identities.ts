@@ -13,8 +13,8 @@ export function suggestWinner(cands: Candidate[]): { winner: Candidate | null; t
   return { winner: first, tie: false };
 }
 
-export function identityStatusAfterAdd(kind: IdentityKind, memberCount: number, aiAmbiguous: boolean): "awarded" | "pending" {
-  if (aiAmbiguous) return "pending";
-  if (kind === "live_bull") return "awarded";
-  return memberCount === 1 ? "awarded" : "pending";
+/** The AI/app always makes the call: a group is awarded to its earliest photo straight away. Admin and appeals can change it. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function identityStatusAfterAdd(_kind: IdentityKind, _memberCount: number, _aiUnsure: boolean): "awarded" | "pending" {
+  return "awarded";
 }

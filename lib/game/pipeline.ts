@@ -121,27 +121,36 @@ async function existingLabels(db: DB) {
   return (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "live_bull"))).map((l) => l.label);
 }
 
-/** Turns the AI's verdict into a stored submission (shared by photos and videos). */
-async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
+export type Decision = {
+  status: PipelineResult["status"]; reason: string; aiResult?: Record<string, unknown>; flags: string[];
+  /** When set, the submission joins (or starts) this bull's group. */
+  attach?: Pick<JudgeResult, "kind" | "identity" | "matches_existing">;
+};
+
+/** The AI's verdict → the call. The AI always decides; only a technical failure leaves something waiting. */
+export function decide(outcome: JudgeOutcome<JudgeResult>, labels: string[], metaFlags: string[]): Decision {
   if (outcome.kind === "needs_review") {
-    return insert({ ...common, status: "pending", reason: `${outcome.why} The admin will review it.` });
+    return { status: "pending", reason: `${outcome.why} We'll re-run the judge shortly.`, flags: metaFlags };
   }
   const v = outcome.result;
   const aiResult = v as unknown as Record<string, unknown>;
-  // Hard "no": not a real-world sighting. These hold even when the AI is unsure about the animal.
-  if (HARD_REJECT_FLAGS.some((f) => v.flags[f])) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
-  // Unsure about the animal (e.g. maybe a young bull in the distance) → the admin decides, never an automatic no.
-  if (v.flags.ambiguous) {
-    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will make the final call.`, aiResult, flags: [...metaFlags, "ai_ambiguous"] });
+  if (HARD_REJECT_FLAGS.some((f) => v.flags[f]) || !v.is_bull || v.flags.cow_not_bull) {
+    return { status: "rejected", reason: v.reason, aiResult, flags: metaFlags };
   }
-  if (!v.is_bull || v.flags.cow_not_bull) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
-  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
-    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...metaFlags, "ai_unmatched_group"] });
-  }
-  return insert({ ...common, status: "accepted", reason: v.reason, aiResult }, async (tx, id) => {
-    await attachToIdentity(tx, id, v);
-  });
+  const unmatched = v.kind !== "live_bull" && !!v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase());
+  return {
+    status: "accepted", reason: v.reason, aiResult,
+    flags: unmatched ? [...metaFlags, "ai_unmatched_group"] : metaFlags,
+    attach: unmatched ? { ...v, matches_existing: null } : v,
+  };
 }
+
+async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
+  const d = decide(outcome, labels, metaFlags);
+  return insert({ ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags }, d.attach ? async (tx, id) => { await attachToIdentity(tx, id, d.attach!); } : undefined);
+}
+
+export { existingLabels };
 
 export async function processSubmission(input: PipelineInput, deps: PipelineDeps): Promise<PipelineResult> {
   if (input.media === "video") return processVideo(input, deps);

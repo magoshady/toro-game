@@ -18,10 +18,10 @@ describe("suggestWinner", () => {
 
 describe("identityStatusAfterAdd", () => {
   it("awards a brand-new identity", () => expect(identityStatusAfterAdd("logo", 1, false)).toBe("awarded"));
-  it("holds a shared identity for the admin", () => expect(identityStatusAfterAdd("logo", 2, false)).toBe("pending"));
-  it("holds an ambiguous verdict", () => expect(identityStatusAfterAdd("word", 1, true)).toBe("pending"));
+  it("awards a shared identity straight away (earliest photo wins)", () => expect(identityStatusAfterAdd("logo", 2, false)).toBe("awarded"));
+  it("awards even when the AI was unsure", () => expect(identityStatusAfterAdd("word", 1, true)).toBe("awarded"));
   it("awards a live bull on its own", () => expect(identityStatusAfterAdd("live_bull", 1, false)).toBe("awarded"));
-  it("holds an ambiguous live bull", () => expect(identityStatusAfterAdd("live_bull", 1, true)).toBe("pending"));
+  it("awards an unsure live bull", () => expect(identityStatusAfterAdd("live_bull", 1, true)).toBe("awarded"));
 });
 
 describe("suggestWinner same-player tie (review #3)", () => {

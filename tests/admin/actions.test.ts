@@ -57,7 +57,7 @@ describe("admin actions", () => {
     await expect(confirmWinner(db, admin, i.id, s.id)).rejects.toThrow(/not in this group/);
   });
 
-  it("mergeIdentities leaves one identity with all members, pending, earliest suggested", async () => {
+  it("mergeIdentities leaves one identity with all members, awarded to the earliest", async () => {
     const a = await ident("Red Bull logo", "awarded");
     const b = await ident("Red Bull can logo", "awarded");
     const s1 = await sub(player.id, "2026-05-02T00:00:00Z", a.id);
@@ -66,7 +66,7 @@ describe("admin actions", () => {
     expect(await db.select().from(schema.identities)).toHaveLength(1);
     const members = await db.select().from(schema.submissions).where(eq(schema.submissions.identityId, a.id));
     expect(members.map((m) => m.id).sort()).toEqual([s1.id, s2.id].sort());
-    expect(await getIdent(a.id)).toMatchObject({ status: "pending", winnerSubmissionId: s2.id });
+    expect(await getIdent(a.id)).toMatchObject({ status: "awarded", winnerSubmissionId: s2.id });
     expect(await audit()).toEqual(["merge_identities"]);
   });
 

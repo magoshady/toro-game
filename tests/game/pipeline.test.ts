@@ -81,7 +81,7 @@ describe("processSubmission", () => {
     expect(r).toMatchObject({ status: "rejected", reason: "Same image as one already submitted by ana." });
   });
 
-  it("holds a contested logo for the admin and suggests the earliest photo by UTC", async () => {
+  it("gives a contested logo straight to the earliest photo by UTC (no admin step)", async () => {
     const late = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00", offset: "+10:00", colour: { r: 10, g: 10, b: 200 } }));
     const early = await put("o2", await fakePhonePhoto({ make: "Google", model: "Pixel 9", dateTimeOriginal: "2026:06:01 09:00:00", offset: "+02:00", colour: { r: 200, g: 200, b: 10 } }));
     const first = await processSubmission({ userId: ana, originalUrl: late, previewUrl: late }, deps(async () => bull()));
@@ -95,7 +95,7 @@ describe("processSubmission", () => {
     expect(second.status).toBe("accepted");
     const idents = await db.select().from(schema.identities);
     expect(idents).toHaveLength(1);
-    expect(idents[0]).toMatchObject({ status: "pending", winnerSubmissionId: second.id });
+    expect(idents[0]).toMatchObject({ status: "awarded", winnerSubmissionId: second.id });
   });
 
   it("keeps a single player's repeat of their own brand awarded to their earliest photo", async () => {
@@ -177,13 +177,13 @@ describe("what the AI judges (review #1)", () => {
 });
 
 describe("AI names a group that doesn't exist (review #2)", () => {
-  it("holds the photo for the admin instead of auto-awarding a new group", async () => {
+  it("still makes a call: starts a new group under the AI's name and flags it for the admin to see", async () => {
     await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" });
     const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
       deps(async () => bull({ identity: "Osborne Bull silhouette", matches_existing: "Osborne Bull (roadside)" })));
-    expect(r.status).toBe("pending");
-    expect(await db.select().from(schema.identities)).toHaveLength(1);
+    expect(r.status).toBe("accepted");
+    expect(await db.select().from(schema.identities)).toHaveLength(2);
     const [row] = await db.select().from(schema.submissions);
     expect(row.flags).toContain("ai_unmatched_group");
   });
@@ -255,15 +255,15 @@ describe("videos", () => {
   });
 });
 
-describe("AI unsure (ambiguous) wins over a cow guess", () => {
-  it("sends an ambiguous verdict to the admin even when the AI also leans 'cow'", async () => {
+describe("the AI always makes the call", () => {
+  it("an unsure 'cow' verdict is a no point (the player can appeal), not a wait", async () => {
     const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:02:22 16:07:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
       is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true, ambiguous: true },
       reason: "The darker one in the distance might be a young bull, but it's too far to confirm.",
     })));
-    expect(r.status).toBe("pending");
-    expect(r.reason).toMatch(/admin will make the final call/);
+    expect(r.status).toBe("rejected");
+    expect(r.reason).not.toMatch(/admin/);
   });
 
   it("still rejects a screen photo even if the AI is unsure about the animal", async () => {
@@ -272,5 +272,38 @@ describe("AI unsure (ambiguous) wins over a cow guess", () => {
       flags: { ...okFlags, screen_photo: true, ambiguous: true }, reason: "That's a laptop screen.",
     })));
     expect(r.status).toBe("rejected");
+  });
+});
+
+describe("the AI always makes the call (more)", () => {
+  it("an unsure 'bull' verdict scores", async () => {
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:05:06 10:36:00" }));
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({ flags: { ...okFlags, ambiguous: true } })));
+    expect(r.status).toBe("accepted");
+  });
+});
+
+describe("rejudgeWaiting (retroactive)", () => {
+  it("re-judges photos left waiting and settles old waiting groups to the earliest photo", async () => {
+    const { rejudgeWaiting } = await import("@/lib/game/rejudge");
+    const preview = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:13 18:47:00" });
+    blobs.set("prev-1", preview);
+    const [waiting] = await db.insert(schema.submissions).values({
+      userId: ana, originalUrl: "orig-1", previewUrl: "prev-1", sha256: "w1", status: "pending",
+      reason: "Unsure. The admin will make the final call.", takenAtUtc: new Date("2026-06-13T08:47:40Z"), flags: ["ai_ambiguous"], dhash: "0f0f0f0f0f0f0f0f",
+    }).returning();
+    const [grp] = await db.insert(schema.identities).values({ kind: "logo", label: "Red Bull logo", status: "pending" }).returning();
+    const [late] = await db.insert(schema.submissions).values({ userId: ana, originalUrl: "a", previewUrl: "a", sha256: "g1", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2026-05-02T00:00:00Z") }).returning();
+    const [early] = await db.insert(schema.submissions).values({ userId: rodri, originalUrl: "b", previewUrl: "b", sha256: "g2", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2026-05-01T00:00:00Z") }).returning();
+    void late;
+
+    const judged: Buffer[] = [];
+    const result = await rejudgeWaiting({ ...deps(async (jpeg) => { judged.push(jpeg); return bull({ is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true }, reason: "Highland cattle don't score." }); }) });
+    expect(judged).toHaveLength(1);
+    expect(result).toMatchObject({ rejudged: 1, groupsSettled: 1 });
+    const [w] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, waiting.id));
+    expect(w).toMatchObject({ status: "rejected", reason: "Highland cattle don't score.", flags: [] });
+    const [g] = await db.select().from(schema.identities).where(eq(schema.identities.id, grp.id));
+    expect(g).toMatchObject({ status: "awarded", winnerSubmissionId: early.id });
   });
 });

@@ -64,3 +64,22 @@ export async function resolveAppealAction(_: ActionState, f: FormData) {
     decision === "upheld" ? "Appeal upheld — point awarded" : "Appeal denied",
   );
 }
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function rejudgeAction(_: ActionState) {
+  const me = await requireAdmin();
+  const { rejudgeWaiting } = await import("@/lib/game/rejudge");
+  const { judgePhoto, judgeVideo } = await import("@/lib/judge/ai");
+  const { fetchBlob, presignedGet, blobSize } = await import("@/lib/blob");
+  const { writeAudit } = await import("@/lib/audit");
+  let summary = "";
+  const res = await run(async () => {
+    const r = await rejudgeWaiting({
+      db: getDb(), fetchBlob, judge: (j, l) => judgePhoto(j, l), judgeVideo: (f, l) => judgeVideo(f, l),
+      videoSource: (u) => presignedGet(u), videoSize: blobSize,
+    });
+    summary = `Judged ${r.rejudged}, settled ${r.groupsSettled} group(s)${r.stillWaiting ? `, ${r.stillWaiting} still waiting (judge unavailable — try again)` : ""}.`;
+    await writeAudit(getDb(), { actorId: me.id, action: "rejudge_waiting", target: "submissions", after: r });
+  }, "");
+  return res?.error ? res : { ok: summary };
+}

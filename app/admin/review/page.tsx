@@ -1,5 +1,9 @@
 import { requireAdmin } from "@/lib/auth/session";
-import { loadReviewQueue, loadRejected } from "@/lib/admin/queries";
+import { loadReviewQueue, loadRejected, loadGroups } from "@/lib/admin/queries";
+import { RejudgeButton } from "@/components/admin/RejudgeButton";
+
+// Re-judging runs the AI on several photos/videos in one go.
+export const maxDuration = 300;
 import { ActionForm } from "@/components/admin/ActionForm";
 import { MemberCard } from "@/components/admin/MemberCard";
 import { overrideAction } from "../actions";
@@ -8,13 +12,15 @@ const field = "rounded-lg border border-black/15 px-2 py-1.5 text-sm bg-white w-
 
 export default async function ReviewPage() {
   await requireAdmin();
-  const [queue, rejected] = await Promise.all([loadReviewQueue(), loadRejected()]);
+  const [queue, rejected, groups] = await Promise.all([loadReviewQueue(), loadRejected(), loadGroups()]);
+  const waiting = queue.filter(({ s }) => s.status === "pending").length + groups.contested.filter((g) => g.identity.status === "pending").length;
   return (
     <section className="flex flex-col gap-4">
       <div>
         <h2 className="font-display text-4xl">Review queue</h2>
-        <p className="text-sm text-black/60">Photos the AI wasn&apos;t sure about, couldn&apos;t judge, or that were flagged (unknown camera, new phone).</p>
+        <p className="text-sm text-black/60">Photos the judge couldn&apos;t finish (re-judge them below), plus scored photos flagged for a look (unknown camera, new phone, new bull name).</p>
       </div>
+      <RejudgeButton waiting={waiting} />
       {queue.length === 0 && <p className="text-black/50">All clear.</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         {queue.map(({ s, who }) => {

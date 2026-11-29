@@ -117,7 +117,7 @@ function QueueRow({ item, onRetry }: { item: Item; onRetry: () => void }) {
       ? item.status === "accepted"
         ? ["POINT!", "bg-toro-neon text-toro-black"]
         : item.status === "pending"
-          ? ["WAITING FOR ADMIN", "bg-amber-300 text-toro-black"]
+          ? ["JUDGE BUSY — WILL RETRY", "bg-amber-300 text-toro-black"]
           : ["NO POINT", "bg-toro-rec text-white"]
       : item.stage === "error"
         ? ["ERROR", "bg-toro-rec text-white"]

@@ -1,5 +1,6 @@
 const notBulls: [string, string][] = [
   ["🐄 Cows", "Lots of cows have horns (Highland, Longhorn, Ankole…). Udders, a slimmer build and no nose ring give them away."],
+  ["🦬 Highland cattle", "Shaggy coat, long horns ('Highland cows'): never a point in this game, live or on a magnet, toy or logo."],
   ["🐂 Steers & oxen", "Castrated males: big, often horned, but not bulls. Working oxen with yokes are steers."],
   ["🐃 Water buffalo", "Wide, swept-back ridged horns that curve down and back. Not a bull."],
   ["🦬 Bison", "Shaggy hump and beard. Even a 'bull bison' doesn't count."],
@@ -36,7 +37,7 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
             <li><strong>Logos &amp; brands:</strong> each brand scores once for the whole group. Osborne on a red shirt and on a blue shirt is the same bull, so only one point.</li>
             <li><strong>Words:</strong> &quot;TORO&quot;, &quot;TOROS&quot;, &quot;BULL&quot; or &quot;BULLS&quot; as a whole word, on a real sign or product. Each different business or product counts separately (El Toro Bar ≠ Toro beer). Bulldog, bulletin or Toronto don&apos;t count.</li>
             <li><strong>Art, statues &amp; objects:</strong> each different piece scores once.</li>
-            <li><strong>Same bull, two players?</strong> The point goes to whoever <em>took</em> the photo first (time on the photo, not when you uploaded it). The admin confirms.</li>
+            <li><strong>Same bull, two players?</strong> The point goes to whoever <em>took</em> the photo first (time on the photo, not when you uploaded it). Disagree? Appeal.</li>
           </ul>
         </section>
 
@@ -51,7 +52,7 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
           <p className="mt-2">
             <strong>Logos &amp; drawings</strong> are judged the same way: the AI awards the point when it&apos;s clearly a bull
             (a bull&apos;s build, a charging pose, a nose ring, or a known bull brand like Osborne, Red Bull, Chicago Bulls or Lamborghini).
-            A plain horned head can go either way. If you think the AI got it wrong, <strong>appeal</strong>.
+            For a plain horned head the AI makes its best call. If you think it got it wrong, <strong>appeal</strong>.
           </p>
         </section>
 
@@ -74,7 +75,7 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
         <section>
           <h3 className="font-display text-2xl">JUDGING</h3>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li>An AI judge checks every photo and tells you why it did or didn&apos;t score.</li>
+            <li>An AI judge checks every photo and video and <strong>always makes the call</strong>: point or no point, with the reason.</li>
             <li>Got <strong>NO POINT</strong> and think it&apos;s wrong? Hit <strong>APPEAL</strong> in My photos and the admin will take a look.</li>
             <li>Uploads close <strong>{closesLabel}</strong>. The scoreboard stays secret until the results are announced.</li>
           </ul>
