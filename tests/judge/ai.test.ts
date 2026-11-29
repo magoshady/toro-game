@@ -1,0 +1,54 @@
+import { describe, it, expect, vi } from "vitest";
+import Anthropic from "@anthropic-ai/sdk";
+import { judgePhoto, type JudgeResult } from "@/lib/judge/ai";
+
+const verdict: JudgeResult = {
+  is_bull: true, kind: "logo", identity: "Osborne bull", matches_existing: null,
+  flags: { screen_photo: false, screenshot: false, ai_generated: false, cow_not_bull: false, ambiguous: false },
+  confidence: 0.95, reason: "Classic Osborne bull silhouette on a roadside billboard.",
+};
+
+function stubClient(impl: (params: Record<string, unknown>) => unknown) {
+  const parse = vi.fn(async (params: Record<string, unknown>) => impl(params));
+  return { client: { messages: { parse } } as unknown as Anthropic, parse };
+}
+
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+
+describe("judgePhoto", () => {
+  it("returns the parsed verdict", async () => {
+    const { client } = stubClient(() => ({ stop_reason: "end_turn", parsed_output: verdict }));
+    expect(await judgePhoto(jpeg, [], client)).toEqual({ kind: "verdict", result: verdict });
+  });
+
+  it("asks Opus 5.5 at high effort with the image and existing labels", async () => {
+    const { client, parse } = stubClient(() => ({ stop_reason: "end_turn", parsed_output: verdict }));
+    await judgePhoto(jpeg, ["Red Bull logo", "Osborne bull"], client);
+    const params = parse.mock.calls[0][0] as {
+      model: string; output_config: { effort: string }; messages: { content: { type: string; source?: { media_type: string; data: string }; text?: string }[] }[];
+    };
+    expect(params.model).toBe("claude-opus-5-5");
+    expect(params.output_config.effort).toBe("high");
+    expect(params).not.toHaveProperty("thinking");
+    const [img, text] = params.messages[0].content;
+    expect(img.source).toEqual({ type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") });
+    expect(text.text).toContain('["Red Bull logo","Osborne bull"]');
+  });
+
+  it("sends refusals to admin review", async () => {
+    const { client } = stubClient(() => ({ stop_reason: "refusal", parsed_output: null }));
+    expect(await judgePhoto(jpeg, [], client)).toMatchObject({ kind: "needs_review" });
+  });
+
+  it("sends unparseable output to admin review", async () => {
+    const { client } = stubClient(() => ({ stop_reason: "max_tokens", parsed_output: null }));
+    expect(await judgePhoto(jpeg, [], client)).toMatchObject({ kind: "needs_review" });
+  });
+
+  it("sends API errors to admin review instead of rejecting", async () => {
+    const { client } = stubClient(() => {
+      throw new Anthropic.APIConnectionError({ message: "down" });
+    });
+    expect(await judgePhoto(jpeg, [], client)).toMatchObject({ kind: "needs_review" });
+  });
+});
