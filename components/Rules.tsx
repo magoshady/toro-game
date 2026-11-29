@@ -13,7 +13,7 @@ const photoRules: string[] = [
   "Taken with your own phone, in 2026 (date on the photo, local time).",
   "Upload the ORIGINAL from your camera roll. Photos saved from WhatsApp or other chats, downloads and screenshots lose their metadata and get rejected automatically.",
   "No editing apps (Photoshop, Lightroom, Snapseed, Canva…) and nothing AI-generated.",
-  "It has to be something you saw in real life: no photos of a TV, laptop or phone screen.",
+  "It has to be something you saw out in the world. Digital billboards, venue screens, projections and art installations count. Snapping a bull off your own phone, laptop or TV doesn't.",
   "We check the photo's metadata: phone make and model, date and time taken, and location if it has one.",
   "iPhone: in the photo picker tap Options → Location so the photo keeps where it was taken. It isn't required, but it helps if there's a tie.",
   "RAW / ProRAW (DNG) files can't be judged. Use normal photos.",
