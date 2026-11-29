@@ -22,6 +22,7 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
         {s.flags.length > 0 && <span className="text-xs text-toro-rec">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
         <p className="text-xs text-black/60">AI: {s.reason}</p>
         {s.aiResult && <AiDetails ai={s.aiResult} />}
+        {s.metadata && <FileMetadata meta={s.metadata} />}
         {children}
       </div>
     </div>
@@ -41,6 +42,24 @@ function AiDetails({ ai }: { ai: Record<string, unknown> }) {
         {r.matches_existing && (<><dt>Matched group</dt><dd>{r.matches_existing}</dd></>)}
         <dt>Confidence</dt><dd>{typeof r.confidence === "number" ? `${Math.round(r.confidence * 100)}%` : "—"}</dd>
         <dt>Flags</dt><dd>{raised.length ? raised.join(", ") : "none"}</dd>
+      </dl>
+    </details>
+  );
+}
+
+const HIDDEN_META = /^(_|thumbnail|MakerNote|ImageWidth|ImageHeight|ExifImage|ComponentsConfiguration|FlashpixVersion|ExifVersion|SceneType|PrintIM)/;
+
+function FileMetadata({ meta }: { meta: Record<string, unknown> }) {
+  const rows = Object.entries(meta)
+    .filter(([k, v]) => !HIDDEN_META.test(k) && v != null && typeof v !== "object")
+    .slice(0, 60);
+  return (
+    <details className="text-xs text-black/60">
+      <summary className="cursor-pointer">File metadata ({rows.length})</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2 break-all">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents"><dt className="text-black/40">{k}</dt><dd>{String(v)}</dd></div>
+        ))}
       </dl>
     </details>
   );

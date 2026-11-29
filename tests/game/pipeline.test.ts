@@ -254,3 +254,23 @@ describe("videos", () => {
     expect(r).toMatchObject({ status: "rejected", reason: "Couldn't read this video. Upload the original from your camera roll." });
   });
 });
+
+describe("AI unsure (ambiguous) wins over a cow guess", () => {
+  it("sends an ambiguous verdict to the admin even when the AI also leans 'cow'", async () => {
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:02:22 16:07:00" }));
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
+      is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true, ambiguous: true },
+      reason: "The darker one in the distance might be a young bull, but it's too far to confirm.",
+    })));
+    expect(r.status).toBe("pending");
+    expect(r.reason).toMatch(/admin will make the final call/);
+  });
+
+  it("still rejects a screen photo even if the AI is unsure about the animal", async () => {
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:02:22 16:07:00" }));
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
+      flags: { ...okFlags, screen_photo: true, ambiguous: true }, reason: "That's a laptop screen.",
+    })));
+    expect(r.status).toBe("rejected");
+  });
+});

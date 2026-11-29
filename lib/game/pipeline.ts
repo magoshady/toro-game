@@ -24,7 +24,7 @@ export type PipelineResult = { id: number | null; status: "accepted" | "pending"
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-const REJECT_FLAGS = ["screen_photo", "screenshot", "ai_generated", "cow_not_bull"] as const;
+const HARD_REJECT_FLAGS = ["screen_photo", "screenshot", "ai_generated"] as const;
 
 async function usernameOf(db: DB, userId: number) {
   const [u] = await db.select({ username: schema.users.username }).from(schema.users).where(eq(schema.users.id, userId));
@@ -128,13 +128,15 @@ async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "
   }
   const v = outcome.result;
   const aiResult = v as unknown as Record<string, unknown>;
-  const rejected = !v.is_bull || REJECT_FLAGS.some((f) => v.flags[f]);
-  if (rejected) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
-  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
-    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...metaFlags, "ai_unmatched_group"] });
-  }
+  // Hard "no": not a real-world sighting. These hold even when the AI is unsure about the animal.
+  if (HARD_REJECT_FLAGS.some((f) => v.flags[f])) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
+  // Unsure about the animal (e.g. maybe a young bull in the distance) → the admin decides, never an automatic no.
   if (v.flags.ambiguous) {
     return insert({ ...common, status: "pending", reason: `${v.reason} The admin will make the final call.`, aiResult, flags: [...metaFlags, "ai_ambiguous"] });
+  }
+  if (!v.is_bull || v.flags.cow_not_bull) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
+  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
+    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...metaFlags, "ai_unmatched_group"] });
   }
   return insert({ ...common, status: "accepted", reason: v.reason, aiResult }, async (tx, id) => {
     await attachToIdentity(tx, id, v);
