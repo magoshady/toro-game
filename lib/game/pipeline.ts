@@ -68,8 +68,17 @@ export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pi
     identityId = existing?.id;
   }
   if (!identityId) {
-    const [created] = await tx.insert(schema.identities).values({ kind, label: verdict.identity.trim() }).returning();
-    identityId = created.id;
+    const label = verdict.identity.trim();
+    // ON CONFLICT: a concurrent upload may have just created the same group; join it instead of making a twin.
+    const [created] = await tx.insert(schema.identities).values({ kind, label }).onConflictDoNothing().returning();
+    if (created) identityId = created.id;
+    else {
+      const [existing] = await tx
+        .select({ id: schema.identities.id })
+        .from(schema.identities)
+        .where(and(ne(schema.identities.kind, "live_bull"), sql`lower(${schema.identities.label}) = ${label.toLowerCase()}`));
+      identityId = existing.id;
+    }
   }
   await tx.update(schema.submissions).set({ identityId }).where(eq(schema.submissions.id, submissionId));
   await refreshIdentity(tx, identityId);
@@ -134,6 +143,9 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const aiResult = v as unknown as Record<string, unknown>;
   const rejected = !v.is_bull || REJECT_FLAGS.some((f) => v.flags[f]);
   if (rejected) return insert({ ...common, status: "rejected", reason: v.reason, aiResult });
+  if (v.kind !== "live_bull" && v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase())) {
+    return insert({ ...common, status: "pending", reason: `${v.reason} The admin will check which bull this is.`, aiResult, flags: [...meta.flags, "ai_unmatched_group"] });
+  }
   if (v.flags.ambiguous) {
     return insert({ ...common, status: "pending", reason: `${v.reason} The admin will make the final call.`, aiResult, flags: [...meta.flags, "ai_ambiguous"] });
   }

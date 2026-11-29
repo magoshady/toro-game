@@ -175,3 +175,16 @@ describe("what the AI judges (review #1)", () => {
     expect(judge).not.toHaveBeenCalled();
   });
 });
+
+describe("AI names a group that doesn't exist (review #2)", () => {
+  it("holds the photo for the admin instead of auto-awarding a new group", async () => {
+    await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" });
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00" }));
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
+      deps(async () => bull({ identity: "Osborne Bull silhouette", matches_existing: "Osborne Bull (roadside)" })));
+    expect(r.status).toBe("pending");
+    expect(await db.select().from(schema.identities)).toHaveLength(1);
+    const [row] = await db.select().from(schema.submissions);
+    expect(row.flags).toContain("ai_unmatched_group");
+  });
+});

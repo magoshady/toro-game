@@ -15,9 +15,7 @@ export async function originalToJpeg(original: Buffer): Promise<Buffer | null> {
     if (!isHeicBytes(original)) return null;
   }
   try {
-    const { default: decode } = (await import("heic-decode")) as unknown as {
-      default: (o: { buffer: Buffer }) => Promise<{ width: number; height: number; data: Uint8ClampedArray }>;
-    };
+    const { default: decode } = await import("heic-decode");
     const img = await decode({ buffer: original });
     const raw = await sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), {
       raw: { width: img.width, height: img.height, channels: 4 },

@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 
 export async function loadGroups() {
@@ -17,6 +17,7 @@ export async function loadGroups() {
   const all = [...groups.values()];
   return {
     contested: all.filter((g) => g.identity.status === "pending" || g.members.length > 1),
+    settled: all.filter((g) => g.identity.status === "awarded" && g.members.length === 1),
     all: all.map((g) => ({ id: g.identity.id, label: g.identity.label })).sort((a, b) => a.label.localeCompare(b.label)),
   };
 }
@@ -34,3 +35,13 @@ export async function loadReviewQueue() {
     .orderBy(asc(schema.submissions.createdAt));
 }
 
+
+export async function loadRejected() {
+  const db = getDb();
+  return db
+    .select({ s: schema.submissions, who: schema.users.username })
+    .from(schema.submissions)
+    .innerJoin(schema.users, eq(schema.submissions.userId, schema.users.id))
+    .where(eq(schema.submissions.status, "rejected"))
+    .orderBy(desc(schema.submissions.createdAt));
+}

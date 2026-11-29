@@ -32,3 +32,16 @@ describe("migrations", () => {
     await expect(db.insert(schema.submissions).values(row)).rejects.toThrow();
   });
 });
+
+describe("one group per bull (review #2)", () => {
+  it("refuses two non-live groups with the same name, any case", async () => {
+    const db = await freshDb();
+    await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull" });
+    await expect(db.insert(schema.identities).values({ kind: "logo", label: "osborne BULL" })).rejects.toThrow();
+  });
+  it("allows live bulls with the same description", async () => {
+    const db = await freshDb();
+    await db.insert(schema.identities).values({ kind: "live_bull", label: "Black bull" });
+    await expect(db.insert(schema.identities).values({ kind: "live_bull", label: "Black bull" })).resolves.toBeDefined();
+  });
+});

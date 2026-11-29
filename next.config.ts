@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["sharp", "@electric-sql/pglite"],
+  serverExternalPackages: ["sharp", "@electric-sql/pglite", "heic-decode", "libheif-js"],
   turbopack: {
     rules: {
       "*.css": {

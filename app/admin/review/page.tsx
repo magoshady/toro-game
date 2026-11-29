@@ -1,4 +1,4 @@
-import { loadReviewQueue } from "@/lib/admin/queries";
+import { loadReviewQueue, loadRejected } from "@/lib/admin/queries";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { MemberCard } from "@/components/admin/MemberCard";
 import { overrideAction } from "../actions";
@@ -6,7 +6,7 @@ import { overrideAction } from "../actions";
 const field = "rounded-lg border border-black/15 px-2 py-1.5 text-sm bg-white w-full";
 
 export default async function ReviewPage() {
-  const queue = await loadReviewQueue();
+  const [queue, rejected] = await Promise.all([loadReviewQueue(), loadRejected()]);
   return (
     <section className="flex flex-col gap-4">
       <div>
@@ -40,6 +40,29 @@ export default async function ReviewPage() {
           );
         })}
       </div>
+      <details className="rounded-xl bg-white p-4">
+        <summary className="font-semibold cursor-pointer">Rejected photos ({rejected.length}) — overturn a wrong call</summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-3">
+          {rejected.map(({ s, who }) => (
+            <MemberCard key={s.id} s={s} who={who}>
+              <ActionForm action={overrideAction} className="flex flex-col gap-2 mt-2">
+                <input type="hidden" name="submissionId" value={s.id} />
+                <input type="hidden" name="decision" value="accepted" />
+                <input name="label" required placeholder="Which bull? e.g. Osborne bull" className={field} />
+                <select name="kind" defaultValue="live_bull" className={field}>
+                  <option value="live_bull">Live bull (each photo scores)</option>
+                  <option value="logo">Logo / brand</option>
+                  <option value="word">Word</option>
+                  <option value="artwork">Artwork</option>
+                  <option value="object">Object</option>
+                </select>
+                <input name="reason" required placeholder="Reason shown to the player" className={field} />
+                <button className="rounded-lg bg-toro-neon py-1.5 font-semibold">Accept after all</button>
+              </ActionForm>
+            </MemberCard>
+          ))}
+        </div>
+      </details>
     </section>
   );
 }

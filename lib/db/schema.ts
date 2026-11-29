@@ -1,6 +1,7 @@
 import {
-  pgTable, serial, text, timestamp, integer, real, jsonb, pgEnum,
+  pgTable, serial, text, timestamp, integer, real, jsonb, pgEnum, uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 export const roleEnum = pgEnum("role", ["player", "admin"]);
 export const identityKindEnum = pgEnum("identity_kind", ["live_bull", "logo", "word", "artwork", "object"]);
@@ -25,7 +26,10 @@ export const identities = pgTable("identities", {
   decisionNote: text("decision_note"),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  // One group per bull: the same brand/word can't get two groups (live bulls are one group per photo).
+  uniqueIndex("identities_label_unique").on(sql`lower(${t.label})`).where(sql`${t.kind} <> 'live_bull'`),
+]);
 
 export const submissions = pgTable("submissions", {
   id: serial("id").primaryKey(),

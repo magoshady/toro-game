@@ -120,3 +120,24 @@ describe("review queue", () => {
     expect(row.identityId).toBe(a.id);
   });
 });
+
+describe("rename clash", () => {
+  it("explains a name clash instead of a database error", async () => {
+    await ident("Osborne bull");
+    const b = await ident("Osborne bul");
+    await expect(renameIdentity(db, admin, b.id, "OSBORNE BULL")).rejects.toThrow("Another bull already has that name — merge the two groups instead.");
+  });
+});
+
+describe("rescuing a rejected photo (review #4)", () => {
+  it("admin can accept a photo the AI rejected", async () => {
+    const [s] = await db.insert(schema.submissions).values({
+      userId: player.id, originalUrl: "o", previewUrl: "p", sha256: "rej1", status: "rejected", reason: "Looks like a cow.",
+      takenAtUtc: new Date("2026-05-01T00:00:00Z"), aiResult: { kind: "none", identity: "Brown cow" },
+    }).returning();
+    await overrideVerdict(db, admin, s.id, "accepted", "That's a bull — look at the scrotum.", { label: "Brown bull, Salamanca", kind: "live_bull" });
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
+    expect(row.status).toBe("accepted");
+    expect(await getIdent(row.identityId!)).toMatchObject({ status: "awarded", winnerSubmissionId: s.id });
+  });
+});

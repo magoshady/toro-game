@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "identities_label_unique" ON "identities" USING btree (lower("label")) WHERE "identities"."kind" <> 'live_bull';

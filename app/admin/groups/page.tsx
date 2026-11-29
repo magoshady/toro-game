@@ -7,7 +7,7 @@ const btn = "rounded-lg bg-toro-black text-white px-3 py-1.5 text-sm";
 const field = "rounded-lg border border-black/15 px-3 py-1.5 text-sm bg-white";
 
 export default async function GroupsPage() {
-  const { contested, all } = await loadGroups();
+  const { contested, settled, all } = await loadGroups();
   return (
     <section className="flex flex-col gap-6">
       <div>
@@ -68,6 +68,21 @@ export default async function GroupsPage() {
           </div>
         </article>
       ))}
+
+      <details className="rounded-xl bg-white p-4">
+        <summary className="font-semibold cursor-pointer">All other bulls ({settled.length}) — awarded automatically, one photo each</summary>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+          {settled.map(({ identity, members }) => (
+            <MemberCard key={identity.id} s={members[0].s} who={members[0].who}>
+              <ActionForm action={renameAction} className="flex gap-1 items-center mt-1">
+                <input type="hidden" name="identityId" value={identity.id} />
+                <input name="label" defaultValue={identity.label} className={`${field} w-full`} />
+                <button className="text-xs underline">Rename</button>
+              </ActionForm>
+            </MemberCard>
+          ))}
+        </div>
+      </details>
 
       <details className="rounded-xl bg-white p-4">
         <summary className="font-semibold cursor-pointer">Merge any two groups</summary>

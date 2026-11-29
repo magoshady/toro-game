@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
@@ -72,6 +72,13 @@ export async function renameIdentity(db: DB, actor: SessionUser, identityId: num
   if (!clean) throw new Error("Name can't be empty");
   await db.transaction(async (tx) => {
     const before = await identityRow(tx, identityId);
+    if (before.kind !== "live_bull") {
+      const [clash] = await tx
+        .select({ id: schema.identities.id })
+        .from(schema.identities)
+        .where(and(ne(schema.identities.id, identityId), ne(schema.identities.kind, "live_bull"), sql`lower(${schema.identities.label}) = ${clean.toLowerCase()}`));
+      if (clash) throw new Error("Another bull already has that name — merge the two groups instead.");
+    }
     await tx.update(schema.identities).set({ label: clean }).where(eq(schema.identities.id, identityId));
     await writeAudit(tx, { actorId: actor.id, action: "rename_identity", target: `identity:${identityId}`, before: { label: before.label }, after: { label: clean } });
   });
