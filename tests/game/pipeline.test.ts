@@ -149,3 +149,29 @@ describe("perceptual match on featureless photos", () => {
     expect(r.status).toBe("accepted");
   });
 });
+
+describe("what the AI judges (review #1)", () => {
+  it("judges a HEIC original from the original itself, not the browser preview", async () => {
+    const { dHash, hamming } = await import("@/lib/judge/hash");
+    const heic = fs.readFileSync("tests/fixtures/iphone-bull.heic");
+    const otherImage = fs.readFileSync("tests/fixtures/PHOTO-2026-08-28-10-06-22.jpg");
+    const o = await put("o1", heic);
+    const p = await put("p1", otherImage);
+    let judged: Buffer | null = null;
+    await processSubmission({ userId: ana, originalUrl: o, previewUrl: p }, deps(async (jpeg) => { judged = jpeg; return bull(); }));
+    const real = await dHash(fs.readFileSync("tests/fixtures/PHOTO-2026-08-27-18-05-27.jpg"));
+    expect(hamming(await dHash(judged!), real)).toBeLessThanOrEqual(6);
+  });
+
+  it("rejects an original that can't be decoded instead of trusting the preview", async () => {
+    const exifOnly = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:04:01 10:00:00" });
+    const dqt = exifOnly.indexOf(Buffer.from([0xff, 0xdb]));
+    const broken = Buffer.concat([exifOnly.subarray(0, dqt), Buffer.alloc(5000, 7)]);
+    const o = await put("o1", broken);
+    const p = await put("p1", fs.readFileSync("tests/fixtures/PHOTO-2026-08-28-10-06-22.jpg"));
+    const judge = vi.fn();
+    const r = await processSubmission({ userId: ana, originalUrl: o, previewUrl: p }, deps(judge));
+    expect(r).toMatchObject({ status: "rejected", reason: "Couldn't read this photo file. Upload the original from your camera roll." });
+    expect(judge).not.toHaveBeenCalled();
+  });
+});

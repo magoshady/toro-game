@@ -2,7 +2,7 @@ import { and, eq, inArray, ne, isNotNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db";
 import { readMetadata, evaluateMetadata } from "@/lib/judge/metadata";
 import { sha256, dHash, hamming, isInformativeHash, SAME_IMAGE_MAX_DISTANCE } from "@/lib/judge/hash";
-import { preparePreview } from "@/lib/judge/prepare";
+import { originalToJpeg } from "@/lib/judge/decode";
 import type { JudgeOutcome, JudgeResult } from "@/lib/judge/ai";
 import { identityStatusAfterAdd, suggestWinner } from "./identities";
 
@@ -108,12 +108,8 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const metadata = JSON.parse(JSON.stringify(tags, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? undefined : v)));
   if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata });
 
-  let jpeg: Buffer;
-  try {
-    jpeg = await preparePreview(original);
-  } catch {
-    jpeg = await preparePreview(await deps.fetchBlob(input.previewUrl)); // HEIC: use the browser-made JPEG
-  }
+  const jpeg = await originalToJpeg(original);
+  if (!jpeg) return insert({ status: "rejected", reason: "Couldn't read this photo file. Upload the original from your camera roll.", metadata });
   const hashHex = await dHash(jpeg);
 
   const others = await db
