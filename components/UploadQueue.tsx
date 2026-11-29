@@ -47,7 +47,7 @@ export function UploadQueue({ userId }: { userId: number }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ originalUrl: original.url, previewUrl: previewBlob.url, ticket }),
       });
-      const body = await res.json();
+      const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
       patch(key, { stage: "done", status: body.status, reason: body.reason });
     } catch (e) {

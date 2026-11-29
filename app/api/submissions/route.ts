@@ -6,7 +6,7 @@ import { judgePhoto } from "@/lib/judge/ai";
 import { fetchBlob, blobBelongsTo } from "@/lib/blob";
 import { getDb } from "@/lib/db";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const user = await currentUser();
@@ -18,9 +18,14 @@ export async function POST(request: Request) {
   if (!originalUrl || !previewUrl || !blobBelongsTo(originalUrl, user.id) || !blobBelongsTo(previewUrl, user.id)) {
     return NextResponse.json({ error: "Bad upload" }, { status: 400 });
   }
-  const result = await processSubmission(
+  try {
+    const result = await processSubmission(
     { userId: user.id, originalUrl, previewUrl },
     { db: getDb(), fetchBlob, judge: (jpeg, labels) => judgePhoto(jpeg, labels) },
-  );
-  return NextResponse.json(result);
+    );
+    return NextResponse.json(result);
+  } catch (e) {
+    console.error("submission failed", e);
+    return NextResponse.json({ error: "Something went wrong judging this photo — try again." }, { status: 500 });
+  }
 }

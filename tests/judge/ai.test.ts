@@ -52,3 +52,12 @@ describe("judgePhoto", () => {
     expect(await judgePhoto(jpeg, [], client)).toMatchObject({ kind: "needs_review" });
   });
 });
+
+describe("judge client limits (review #5)", () => {
+  it("gives up fast enough to land in the admin queue before the function is killed", async () => {
+    const { makeJudgeClient } = await import("@/lib/judge/ai");
+    const c = makeJudgeClient();
+    expect(c.timeout).toBe(90_000);
+    expect(c.maxRetries).toBe(1);
+  });
+});

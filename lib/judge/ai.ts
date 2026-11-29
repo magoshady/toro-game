@@ -24,7 +24,10 @@ export type JudgeOutcome = { kind: "verdict"; result: JudgeResult } | { kind: "n
 
 export const JUDGE_MODEL = "claude-opus-5-5";
 
-export async function judgePhoto(jpeg: Buffer, existingLabels: string[], client: Anthropic = new Anthropic()): Promise<JudgeOutcome> {
+/** 90s × (1 + 1 retry) stays inside the 300s function limit, so a slow API ends in needs_review, not a killed request. */
+export const makeJudgeClient = () => new Anthropic({ timeout: 90_000, maxRetries: 1 });
+
+export async function judgePhoto(jpeg: Buffer, existingLabels: string[], client: Anthropic = makeJudgeClient()): Promise<JudgeOutcome> {
   try {
     const response = await client.messages.parse({
       model: JUDGE_MODEL,
