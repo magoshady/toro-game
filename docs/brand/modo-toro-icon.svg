@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Modo Toro">
+  <rect x="4" y="4" width="192" height="192" rx="44" fill="#111111"/>
+  <g fill="none" stroke="#5fe36b" stroke-width="9" stroke-linecap="round">
+    <path d="M28,62 V28 H62"/><path d="M138,28 H172 V62"/>
+    <path d="M172,138 V172 H138"/><path d="M62,172 H28 V138"/>
+  </g>
+  <g transform="translate(40 34) scale(0.6)">
+    <g fill="#4cc45a" stroke="#111111" stroke-width="4" stroke-linejoin="round" paint-order="stroke">
+      <path d="M80,52 C52,48 28,40 20,10 C18,40 38,64 80,72 Z"/>
+      <path d="M120,52 C148,48 172,40 180,10 C182,40 162,64 120,72 Z"/>
+      <path d="M66,76 C54,70 40,74 32,84 C44,92 58,92 70,86 Z"/>
+      <path d="M134,76 C146,70 160,74 168,84 C156,92 142,92 130,86 Z"/>
+      <path d="M62,58 C76,40 124,40 138,58 C142,84 134,106 129,120 C138,132 139,156 126,168 C114,178 86,178 74,168 C61,156 62,132 71,120 C66,106 58,84 62,58 Z"/>
+      <path d="M76,56 L82,40 L90,50 L96,34 L104,48 L112,36 L116,50 L124,42 L124,58 Z"/>
+    </g>
+    <g fill="#111111">
+      <path d="M70,86 L98,100 L102,100 L130,86 L127,95 L102,108 L98,108 L73,95 Z"/>
+      <path d="M78,100 L94,108 L80,111 Z"/>
+      <path d="M122,100 L106,108 L120,111 Z"/>
+      <path d="M84,152 C86,146 96,146 96,154 C94,159 86,159 84,152 Z"/>
+      <path d="M116,152 C114,146 104,146 104,154 C106,159 114,159 116,152 Z"/>
+    </g>
+    <path d="M80,142 C92,136 108,136 120,142" fill="none" stroke="#111111" stroke-width="3" stroke-linecap="round"/>
+    <path d="M91,162 A11,11 0 1 0 109,162" fill="none" stroke="#e8e8e8" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <circle cx="160" cy="44" r="7" fill="#ff4d4d"/>
+</svg>
