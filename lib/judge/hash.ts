@@ -26,3 +26,9 @@ export function hamming(a: string, b: string): number {
   }
   return n;
 }
+
+/** A hash with almost no set (or unset) bits comes from a featureless image and can't identify it. */
+export function isInformativeHash(h: string): boolean {
+  const ones = hamming(h, "0000000000000000");
+  return ones > 6 && ones < 58;
+}

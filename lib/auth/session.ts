@@ -5,14 +5,9 @@ import { getIronSession } from "iron-session";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "./guards";
+import { sessionPassword } from "./secret";
 
 export type SessionData = { userId?: number };
-
-export function sessionPassword() {
-  const pw = process.env.SESSION_SECRET;
-  if (!pw || pw.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
-  return pw;
-}
 
 export async function getSession() {
   return getIronSession<SessionData>(await cookies(), {
