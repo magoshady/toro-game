@@ -3,6 +3,7 @@ import { closesAt, isGameOpen } from "@/lib/game/clock";
 import { formatSydney } from "@/lib/time";
 import { UploadQueue } from "@/components/UploadQueue";
 import { Countdown } from "@/components/Countdown";
+import { Rules } from "@/components/Rules";
 
 export default async function SubmitPage() {
   const user = await requireUser();
@@ -20,11 +21,7 @@ export default async function SubmitPage() {
       </div>
       {open && (
         <>
-          <div className="rounded-xl bg-toro-neon/20 border border-toro-bull p-4 text-sm">
-            <strong>iPhone tip:</strong> in the photo picker tap <strong>Options → Location</strong> so your photo keeps where it was
-            taken. Always upload the <strong>original</strong> from your camera roll — photos saved from WhatsApp or screenshots
-            don&apos;t count.
-          </div>
+          <Rules closesLabel={`${formatSydney(close)} Sydney time`} />
           <UploadQueue userId={user.id} />
         </>
       )}

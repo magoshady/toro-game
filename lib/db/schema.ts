@@ -73,3 +73,20 @@ export type User = typeof users.$inferSelect;
 export type Identity = typeof identities.$inferSelect;
 export type Submission = typeof submissions.$inferSelect;
 export type IdentityKind = Identity["kind"];
+
+export const appealStatusEnum = pgEnum("appeal_status", ["open", "upheld", "denied"]);
+
+/** A player's appeal against a "No point" verdict. One per photo. */
+export const appeals = pgTable("appeals", {
+  id: serial("id").primaryKey(),
+  submissionId: integer("submission_id").notNull().unique().references(() => submissions.id),
+  userId: integer("user_id").notNull().references(() => users.id),
+  message: text("message").notNull(),
+  status: appealStatusEnum("status").notNull().default("open"),
+  response: text("response"),
+  resolvedBy: integer("resolved_by").references(() => users.id),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type Appeal = typeof appeals.$inferSelect;

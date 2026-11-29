@@ -52,3 +52,15 @@ export async function revealAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
   return run(() => admin.revealResults(me, txt(f, "value") === "true"), "Saved");
 }
+
+export async function resolveAppealAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  const { resolveAppeal } = await import("@/lib/game/appeals");
+  const decision = txt(f, "decision") === "upheld" ? "upheld" : "denied";
+  const label = txt(f, "label");
+  const kind = (txt(f, "kind") || "object") as IdentityKind;
+  return run(
+    () => resolveAppeal(getDb(), me, num(f, "appealId"), decision, txt(f, "reply"), label ? { label, kind } : undefined),
+    decision === "upheld" ? "Appeal upheld — point awarded" : "Appeal denied",
+  );
+}

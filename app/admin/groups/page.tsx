@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth/session";
 import { loadGroups } from "@/lib/admin/queries";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { MemberCard } from "@/components/admin/MemberCard";
@@ -7,6 +8,7 @@ const btn = "rounded-lg bg-toro-black text-white px-3 py-1.5 text-sm";
 const field = "rounded-lg border border-black/15 px-3 py-1.5 text-sm bg-white";
 
 export default async function GroupsPage() {
+  await requireAdmin();
   const { contested, settled, all } = await loadGroups();
   return (
     <section className="flex flex-col gap-6">

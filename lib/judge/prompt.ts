@@ -10,7 +10,7 @@ What does not count:
 - Photos of a screen (monitor, TV, phone): look for moiré, a pixel grid, bezels, glare or on-screen UI. Set flags.screen_photo.
 - Screenshots or images that are clearly not a camera photo. Set flags.screenshot.
 - Images that look AI-generated. Set flags.ai_generated.
-- Other animals (bison, buffalo, yak, ox drawings labelled as such) unless the word or logo itself is a bull.
+- Other horned animals, even though some are big, male or horned: steers and oxen (castrated males, e.g. yoked working oxen), water buffalo, bison (even a male "bull bison"), yaks, goats, rams and sheep, deer, elk and moose (antlers), antelope, ibex and rhinos. Only cattle bulls count. Set flags.cow_not_bull for cows and steers, and is_bull = false for the others.
 
 Set is_bull = true only when the photo contains a valid bull and none of the rejecting flags apply. If is_bull is false, kind = "none".
 

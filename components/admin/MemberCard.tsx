@@ -17,8 +17,27 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
         <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /></span>
         {s.flags.length > 0 && <span className="text-xs text-toro-rec">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
         <p className="text-xs text-black/60">AI: {s.reason}</p>
+        {s.aiResult && <AiDetails ai={s.aiResult} />}
         {children}
       </div>
     </div>
+  );
+}
+
+function AiDetails({ ai }: { ai: Record<string, unknown> }) {
+  const r = ai as { is_bull?: boolean; kind?: string; identity?: string; matches_existing?: string | null; confidence?: number; flags?: Record<string, boolean> };
+  const raised = Object.entries(r.flags ?? {}).filter(([, v]) => v).map(([k]) => k.replaceAll("_", " "));
+  return (
+    <details className="text-xs text-black/60">
+      <summary className="cursor-pointer">AI details</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2">
+        <dt>Bull?</dt><dd>{r.is_bull ? "yes" : "no"}</dd>
+        <dt>Kind</dt><dd>{r.kind}</dd>
+        <dt>Identified as</dt><dd>{r.identity}</dd>
+        {r.matches_existing && (<><dt>Matched group</dt><dd>{r.matches_existing}</dd></>)}
+        <dt>Confidence</dt><dd>{typeof r.confidence === "number" ? `${Math.round(r.confidence * 100)}%` : "—"}</dd>
+        <dt>Flags</dt><dd>{raised.length ? raised.join(", ") : "none"}</dd>
+      </dl>
+    </details>
   );
 }

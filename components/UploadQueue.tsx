@@ -18,6 +18,7 @@ export function UploadQueue({ userId }: { userId: number }) {
   const [items, setItems] = useState<Item[]>([]);
   const busy = useRef(false);
   const queue = useRef<{ key: string; file: File }[]>([]);
+  const fileStore = useRef(new Map<string, File>());
 
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -66,7 +67,16 @@ export function UploadQueue({ userId }: { userId: number }) {
     if (!files?.length) return;
     const added = Array.from(files).map((file) => ({ key: `${Date.now()}-${Math.random()}`, file }));
     setItems((xs) => [...added.map(({ key, file }) => ({ key, name: file.name, stage: "queued" as const })), ...xs]);
+    added.forEach(({ key, file }) => fileStore.current.set(key, file));
     queue.current.push(...added);
+    void drain();
+  }
+
+  function retry(key: string) {
+    const file = fileStore.current.get(key);
+    if (!file) return;
+    patch(key, { stage: "queued", reason: undefined, status: undefined });
+    queue.current.push({ key, file });
     void drain();
   }
 
@@ -78,13 +88,15 @@ export function UploadQueue({ userId }: { userId: number }) {
         <span className="text-sm text-black/60">Tap to choose photos (originals from your camera roll). You can pick several.</span>
       </label>
       <ul className="flex flex-col gap-3">
-        {items.map((it) => <QueueRow key={it.key} item={it} />)}
+        {items.map((it) => <QueueRow key={it.key} item={it} onRetry={() => retry(it.key)} />)}
       </ul>
     </div>
   );
 }
 
-function QueueRow({ item }: { item: Item }) {
+const NO_RETRY = /Game closed|RAW \(DNG\)/;
+
+function QueueRow({ item, onRetry }: { item: Item; onRetry: () => void }) {
   const chip =
     item.stage === "done"
       ? item.status === "accepted"
@@ -107,7 +119,14 @@ function QueueRow({ item }: { item: Item }) {
         <div className="text-sm font-semibold truncate">{item.name}</div>
         {item.reason && <p className="text-sm text-black/70">{item.reason}</p>}
       </div>
-      <span className={`font-display text-lg px-3 py-1 rounded-full whitespace-nowrap ${chip[1]}`}>{chip[0]}</span>
+      <div className="flex flex-col items-end gap-1.5">
+        <span className={`font-display text-lg px-3 py-1 rounded-full whitespace-nowrap ${chip[1]}`}>{chip[0]}</span>
+        {item.stage === "error" && !NO_RETRY.test(item.reason ?? "") && (
+          <button onClick={onRetry} className="rounded-full bg-toro-black text-white px-3 py-1 text-sm font-semibold active:scale-95 transition">
+            ↻ Retry
+          </button>
+        )}
+      </div>
     </li>
   );
 }

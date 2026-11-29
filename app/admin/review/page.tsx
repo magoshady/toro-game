@@ -1,3 +1,4 @@
+import { requireAdmin } from "@/lib/auth/session";
 import { loadReviewQueue, loadRejected } from "@/lib/admin/queries";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { MemberCard } from "@/components/admin/MemberCard";
@@ -6,6 +7,7 @@ import { overrideAction } from "../actions";
 const field = "rounded-lg border border-black/15 px-2 py-1.5 text-sm bg-white w-full";
 
 export default async function ReviewPage() {
+  await requireAdmin();
   const [queue, rejected] = await Promise.all([loadReviewQueue(), loadRejected()]);
   return (
     <section className="flex flex-col gap-4">

@@ -15,6 +15,13 @@
       "when": 1795941570450,
       "tag": "0001_identity_label_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795985211386,
+      "tag": "0002_appeals",
+      "breakpoints": true
     }
   ]
 }
