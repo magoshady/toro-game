@@ -22,7 +22,11 @@ export type PipelineDeps = {
 };
 
 export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video" };
-export type PipelineResult = { id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number };
+export type PipelineResult = {
+  id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number;
+  /** Accepted, but the same thing was already scored with an earlier photo. */
+  alreadyScored?: boolean;
+};
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -151,7 +155,16 @@ export function decide(outcome: JudgeOutcome<JudgeResult>, labels: string[], met
 
 async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
   const d = decide(outcome, labels, metaFlags);
-  return insert({ ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags, points: d.points ?? null }, d.attach ? async (tx, id) => { await attachToIdentity(tx, id, d.attach!); } : undefined);
+  let alreadyScored = false;
+  const result = await insert(
+    { ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags, points: d.points ?? null },
+    d.attach ? async (tx, id) => {
+      const groupId = await attachToIdentity(tx, id, d.attach!);
+      const [g] = await tx.select({ winner: schema.identities.winnerSubmissionId }).from(schema.identities).where(eq(schema.identities.id, groupId));
+      alreadyScored = g?.winner !== id;
+    } : undefined,
+  );
+  return alreadyScored && result.id != null ? { ...result, alreadyScored: true } : result;
 }
 
 export { existingLabels };

@@ -13,6 +13,7 @@ type Item = {
   status?: "accepted" | "pending" | "rejected";
   reason?: string;
   points?: number;
+  alreadyScored?: boolean;
 };
 
 const safe = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
@@ -63,7 +64,7 @@ export function UploadQueue({ userId }: { userId: number }) {
       });
       const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
-      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points });
+      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points, alreadyScored: body.alreadyScored });
     } catch (e) {
       patch(key, { stage: "error", reason: (e as Error).message });
     }
@@ -91,7 +92,7 @@ export function UploadQueue({ userId }: { userId: number }) {
   function retry(key: string) {
     const file = fileStore.current.get(key);
     if (!file) return;
-    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined });
+    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined });
     queue.current.push({ key, file });
     void drain();
   }
@@ -115,7 +116,9 @@ const NO_RETRY = /Game closed|Game not open yet|RAW \(DNG\)|up to \d+ MB/;
 function QueueRow({ item, onRetry }: { item: Item; onRetry: () => void }) {
   const chip =
     item.stage === "done"
-      ? item.status === "accepted"
+      ? item.status === "accepted" && item.alreadyScored
+        ? ["ALREADY SCORED", "bg-black/10 text-black"]
+        : item.status === "accepted"
         ? [`+${item.points ?? 1} ${item.points === 1 || item.points == null ? "POINT" : "POINTS"}!`, "bg-alb-gold text-alb-navy alb-pop"]
         : item.status === "pending"
           ? ["JUDGE BUSY — WILL RETRY", "bg-amber-300 text-alb-navy"]

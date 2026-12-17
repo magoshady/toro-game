@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "tsx scripts/check-ffmpeg.ts && tsx scripts/migrate.ts && tsx scripts/seed-admin.ts && next build",
+    "build": "tsx scripts/check-ffmpeg.ts && next build && tsx scripts/migrate.ts && tsx scripts/seed-admin.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

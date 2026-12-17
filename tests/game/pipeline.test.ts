@@ -104,6 +104,16 @@ describe("processSubmission", () => {
     expect(idents[0]).toMatchObject({ status: "awarded", winnerSubmissionId: second.id });
   });
 
+  it("tells the second player the thing was already scored instead of showing points", async () => {
+    const early = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:01 09:00:00", colour: { r: 10, g: 10, b: 200 } }));
+    const late = await put("o2", await fakePhonePhoto({ make: "Google", model: "Pixel 9", dateTimeOriginal: "2027:06:10 09:00:00", colour: { r: 200, g: 200, b: 10 } }));
+    const first = await processSubmission({ userId: ana, originalUrl: early, previewUrl: early }, deps(async () => bull()));
+    const second = await processSubmission({ userId: rodri, originalUrl: late, previewUrl: late }, deps(async () => bull({ matches_existing: "Osborne bull" })));
+    expect(first).toMatchObject({ status: "accepted", points: 3 });
+    expect(first.alreadyScored).toBeUndefined();
+    expect(second).toMatchObject({ status: "accepted", alreadyScored: true });
+  });
+
   it("keeps a single player's repeat of their own brand awarded to their earliest photo", async () => {
     const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00", colour: { r: 10, g: 200, b: 10 } }));
     const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:03:10 09:00:00", colour: { r: 250, g: 0, b: 250 } }));
