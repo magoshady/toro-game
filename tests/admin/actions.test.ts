@@ -36,14 +36,14 @@ beforeEach(async () => {
 describe("admin actions", () => {
   it("refuses players", async () => {
     const i = await ident("Osborne bull");
-    const s = await sub(player.id, "2026-05-01T00:00:00Z", i.id);
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", i.id);
     await expect(confirmWinner(db, player, i.id, s.id)).rejects.toThrow(Forbidden);
   });
 
   it("confirmWinner awards the identity and writes one audit row with before/after", async () => {
     const i = await ident("Osborne bull");
-    const s1 = await sub(player.id, "2026-05-01T00:00:00Z", i.id);
-    await sub(admin.id, "2026-05-02T00:00:00Z", i.id);
+    const s1 = await sub(player.id, "2027-05-01T00:00:00Z", i.id);
+    await sub(admin.id, "2027-05-02T00:00:00Z", i.id);
     await confirmWinner(db, admin, i.id, s1.id, "Mate saw it first");
     expect(await getIdent(i.id)).toMatchObject({ status: "awarded", winnerSubmissionId: s1.id, decidedBy: admin.id, decisionNote: "Mate saw it first" });
     const [row] = await db.select().from(schema.auditLog);
@@ -53,15 +53,15 @@ describe("admin actions", () => {
   it("confirmWinner refuses a submission from another identity", async () => {
     const i = await ident("Osborne bull");
     const other = await ident("Red Bull logo");
-    const s = await sub(player.id, "2026-05-01T00:00:00Z", other.id);
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", other.id);
     await expect(confirmWinner(db, admin, i.id, s.id)).rejects.toThrow(/not in this group/);
   });
 
   it("mergeIdentities leaves one identity with all members, awarded to the earliest", async () => {
     const a = await ident("Red Bull logo", "awarded");
     const b = await ident("Red Bull can logo", "awarded");
-    const s1 = await sub(player.id, "2026-05-02T00:00:00Z", a.id);
-    const s2 = await sub(admin.id, "2026-05-01T00:00:00Z", b.id);
+    const s1 = await sub(player.id, "2027-05-02T00:00:00Z", a.id);
+    const s2 = await sub(admin.id, "2027-05-01T00:00:00Z", b.id);
     await mergeIdentities(db, admin, a.id, b.id);
     expect(await db.select().from(schema.identities)).toHaveLength(1);
     const members = await db.select().from(schema.submissions).where(eq(schema.submissions.identityId, a.id));
@@ -72,8 +72,8 @@ describe("admin actions", () => {
 
   it("splitSubmission moves a photo to its own awarded identity", async () => {
     const a = await ident("Osborne bull");
-    await sub(player.id, "2026-05-01T00:00:00Z", a.id);
-    const s2 = await sub(admin.id, "2026-05-02T00:00:00Z", a.id);
+    await sub(player.id, "2027-05-01T00:00:00Z", a.id);
+    const s2 = await sub(admin.id, "2027-05-02T00:00:00Z", a.id);
     await splitSubmission(db, admin, s2.id, "It's a different statue");
     const [moved] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s2.id));
     expect(moved.identityId).not.toBe(a.id);
@@ -90,7 +90,7 @@ describe("admin actions", () => {
   });
 
   it("overrideVerdict accept attaches a review-queue photo to an identity", async () => {
-    const s = await sub(player.id, "2026-05-01T00:00:00Z", null, "pending");
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", null, "pending");
     await overrideVerdict(db, admin, s.id, "accepted", "Definitely a bull — look at the build.", { label: "Black bull, Ronda", kind: "live_bull" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
     expect(row).toMatchObject({ status: "accepted", reason: "Definitely a bull — look at the build." });
@@ -100,7 +100,7 @@ describe("admin actions", () => {
 
   it("overrideVerdict reject detaches the photo and refreshes its old identity", async () => {
     const a = await ident("Osborne bull", "awarded");
-    const s = await sub(player.id, "2026-05-01T00:00:00Z", a.id);
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", a.id);
     await db.update(schema.identities).set({ winnerSubmissionId: s.id }).where(eq(schema.identities.id, a.id));
     await overrideVerdict(db, admin, s.id, "rejected", "That's a cow.");
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
@@ -112,7 +112,7 @@ describe("admin actions", () => {
 describe("review queue", () => {
   it("a decision clears the photo's flags so it leaves the queue", async () => {
     const a = await ident("Red Bull logo", "awarded");
-    const s = await sub(player.id, "2026-05-01T00:00:00Z", a.id);
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", a.id);
     await db.update(schema.submissions).set({ flags: ["new_device_for_player"] }).where(eq(schema.submissions.id, s.id));
     await overrideVerdict(db, admin, s.id, "accepted", "Checked with mate — new phone.", { label: "Red Bull logo", kind: "logo" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
@@ -133,7 +133,7 @@ describe("rescuing a rejected photo (review #4)", () => {
   it("admin can accept a photo the AI rejected", async () => {
     const [s] = await db.insert(schema.submissions).values({
       userId: player.id, originalUrl: "o", previewUrl: "p", sha256: "rej1", status: "rejected", reason: "Looks like a cow.",
-      takenAtUtc: new Date("2026-05-01T00:00:00Z"), aiResult: { kind: "none", identity: "Brown cow" },
+      takenAtUtc: new Date("2027-05-01T00:00:00Z"), aiResult: { kind: "none", identity: "Brown cow" },
     }).returning();
     await overrideVerdict(db, admin, s.id, "accepted", "That's a bull — look at the scrotum.", { label: "Brown bull, Salamanca", kind: "live_bull" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));

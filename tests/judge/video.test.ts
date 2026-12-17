@@ -5,7 +5,7 @@ import { probeVideo, evaluateVideoMetadata, extractFrames, MAX_VIDEO_SECONDS } f
 const ctx = { playerKnownModels: [] as string[] };
 const iphoneTags = {
   "com.apple.quicktime.make": "Apple", "com.apple.quicktime.model": "iPhone 15 Pro",
-  "com.apple.quicktime.creationdate": "2026-03-15T15:24:46+1100", "com.apple.quicktime.software": "18.2",
+  "com.apple.quicktime.creationdate": "2027-03-15T15:24:46+1100", "com.apple.quicktime.software": "18.2",
 };
 
 describe("probeVideo (real ffmpeg)", () => {
@@ -32,10 +32,10 @@ describe("extractFrames (real ffmpeg)", () => {
 });
 
 describe("evaluateVideoMetadata", () => {
-  it("accepts an iPhone clip from 2026 and converts the local time to UTC", () => {
+  it("accepts an iPhone clip from 2027 and converts the local time to UTC", () => {
     const r = evaluateVideoMetadata({ tags: iphoneTags, durationS: 31 }, ctx);
     expect(r).toMatchObject({ ok: true, make: "Apple", model: "iPhone 15 Pro", flags: [] });
-    if (r.ok) expect(r.takenAtUtc.toISOString()).toBe("2026-03-15T04:24:46.000Z");
+    if (r.ok) expect(r.takenAtUtc.toISOString()).toBe("2027-03-15T04:24:46.000Z");
   });
 
   it("reads the location", () => {
@@ -43,13 +43,13 @@ describe("evaluateVideoMetadata", () => {
     expect(r).toMatchObject({ ok: true, lat: -33.7305, lng: 151.0063 });
   });
 
-  it("rejects a clip recorded in 2025 (local date)", () => {
-    const r = evaluateVideoMetadata({ tags: { ...iphoneTags, "com.apple.quicktime.creationdate": "2025-12-31T23:30:00+1100" }, durationS: 31 }, ctx);
-    expect(r).toEqual({ ok: false, reason: "Recorded on 2025-12-31 — only videos recorded in 2026 count." });
+  it("rejects a clip recorded in 2026 (local date)", () => {
+    const r = evaluateVideoMetadata({ tags: { ...iphoneTags, "com.apple.quicktime.creationdate": "2026-12-31T23:30:00+1100" }, durationS: 31 }, ctx);
+    expect(r).toEqual({ ok: false, reason: "Recorded on 2026-12-31 — only videos recorded in 2027 count." });
   });
 
   it("falls back to creation_time (UTC) and judges the year in Sydney time", () => {
-    const r = evaluateVideoMetadata({ tags: { creation_time: "2025-12-31T13:30:00.000000Z", "com.apple.quicktime.make": "Apple", "com.apple.quicktime.model": "iPhone 15 Pro" }, durationS: 31 }, ctx);
+    const r = evaluateVideoMetadata({ tags: { creation_time: "2026-12-31T13:30:00.000000Z", "com.apple.quicktime.make": "Apple", "com.apple.quicktime.model": "iPhone 15 Pro" }, durationS: 31 }, ctx);
     expect(r.ok).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe("evaluateVideoMetadata", () => {
   });
 
   it("accepts a dated clip with no phone info but flags it for the admin", () => {
-    const r = evaluateVideoMetadata({ tags: { creation_time: "2026-04-01T02:00:00.000000Z" }, durationS: 20 }, ctx);
+    const r = evaluateVideoMetadata({ tags: { creation_time: "2027-04-01T02:00:00.000000Z" }, durationS: 20 }, ctx);
     expect(r).toMatchObject({ ok: true, make: "", model: "", flags: ["video_no_device"] });
   });
 });
@@ -83,10 +83,10 @@ describe("evaluateVideoMetadata", () => {
 describe("iOS browser re-saves videos (real case)", () => {
   it("doesn't flag an iPhone clip that lost make/model but kept its iPhone recording time", () => {
     const r = evaluateVideoMetadata({
-      tags: { creation_time: "2026-11-29T21:19:59.000000Z", "com.apple.quicktime.creationdate": "2026-02-22T13:07:32+08:00", major_brand: "qt" },
+      tags: { creation_time: "2027-11-29T21:19:59.000000Z", "com.apple.quicktime.creationdate": "2027-02-22T13:07:32+08:00", major_brand: "qt" },
       durationS: 16.64,
     }, ctx);
     expect(r).toMatchObject({ ok: true, flags: [] });
-    if (r.ok) expect(r.takenAtUtc.toISOString()).toBe("2026-02-22T05:07:32.000Z");
+    if (r.ok) expect(r.takenAtUtc.toISOString()).toBe("2027-02-22T05:07:32.000Z");
   });
 });

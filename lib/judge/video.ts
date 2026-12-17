@@ -3,6 +3,7 @@ import ffmpegStatic from "ffmpeg-static";
 import sharp from "sharp";
 import { EDITING_SOFTWARE, PHONE_MAKES } from "./constants";
 import type { MetaResult, MetaFlag } from "./metadata";
+import { GAME_YEAR } from "@/lib/game/year";
 
 export const MAX_VIDEO_SECONDS = 90;
 export const MAX_VIDEO_BYTES = 500 * 1024 * 1024;
@@ -105,8 +106,8 @@ export function evaluateVideoMetadata(
   if (!takenAtUtc) {
     return { ok: false, reason: "No recording date in the video — looks like a download, screen recording or chat-forwarded copy. Upload the original from your camera roll." };
   }
-  if (!localIso.startsWith("2026")) {
-    return { ok: false, reason: `Recorded on ${localIso} — only videos recorded in 2026 count.` };
+  if (!localIso.startsWith(String(GAME_YEAR))) {
+    return { ok: false, reason: `Recorded on ${localIso} — only videos recorded in ${GAME_YEAR} count.` };
   }
 
   const tool = `${t["com.apple.quicktime.software"] ?? ""} ${t.software ?? ""} ${t.comment ?? ""}`.toLowerCase();

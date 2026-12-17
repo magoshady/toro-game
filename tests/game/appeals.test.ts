@@ -11,7 +11,7 @@ let tati: SessionUser;
 let other: SessionUser;
 let n = 0;
 
-async function sub(userId: number, status: "accepted" | "rejected" | "pending", identityId: number | null = null, takenAt = "2026-05-01T00:00:00Z") {
+async function sub(userId: number, status: "accepted" | "rejected" | "pending", identityId: number | null = null, takenAt = "2027-05-01T00:00:00Z") {
   const [s] = await db.insert(schema.submissions).values({
     userId, originalUrl: "o", previewUrl: "p", sha256: `h${n++}`, status, reason: "AI said no", identityId, takenAtUtc: new Date(takenAt),
     aiResult: { kind: "logo", identity: "R.M. Williams logo" },
@@ -50,7 +50,7 @@ describe("createAppeal", () => {
 
   it("allows an appeal when someone else's earlier photo took the point", async () => {
     const [i] = await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" }).returning();
-    const winner = await sub(other.id, "accepted", i.id, "2026-04-01T00:00:00Z");
+    const winner = await sub(other.id, "accepted", i.id, "2027-04-01T00:00:00Z");
     await db.update(schema.identities).set({ winnerSubmissionId: winner.id }).where(eq(schema.identities.id, i.id));
     const mine = await sub(tati.id, "accepted", i.id);
     await expect(createAppeal(db, tati, mine.id, "Mine is a different statue")).resolves.toBeUndefined();
@@ -81,7 +81,7 @@ describe("resolveAppeal", () => {
 
   it("upholding an appeal on a lost contest gives the point to the appellant", async () => {
     const [i] = await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" }).returning();
-    const winner = await sub(other.id, "accepted", i.id, "2026-04-01T00:00:00Z");
+    const winner = await sub(other.id, "accepted", i.id, "2027-04-01T00:00:00Z");
     await db.update(schema.identities).set({ winnerSubmissionId: winner.id }).where(eq(schema.identities.id, i.id));
     const mine = await sub(tati.id, "accepted", i.id);
     await createAppeal(db, tati, mine.id, "Mate's photo date is wrong");

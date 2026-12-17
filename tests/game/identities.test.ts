@@ -5,11 +5,11 @@ const c = (submissionId: number, userId: number, iso: string) => ({ submissionId
 
 describe("suggestWinner", () => {
   it("picks the earliest photo by UTC even if it was uploaded last", () => {
-    const cands = [c(1, 10, "2026-05-02T00:00:00Z"), c(2, 11, "2026-05-03T00:00:00Z"), c(3, 12, "2026-05-01T23:59:59Z")];
+    const cands = [c(1, 10, "2027-05-02T00:00:00Z"), c(2, 11, "2027-05-03T00:00:00Z"), c(3, 12, "2027-05-01T23:59:59Z")];
     expect(suggestWinner(cands)).toEqual({ winner: cands[2], tie: false });
   });
   it("reports an exact tie for the admin to settle", () => {
-    expect(suggestWinner([c(1, 10, "2026-05-02T00:00:00Z"), c(2, 11, "2026-05-02T00:00:00Z")])).toEqual({ winner: null, tie: true });
+    expect(suggestWinner([c(1, 10, "2027-05-02T00:00:00Z"), c(2, 11, "2027-05-02T00:00:00Z")])).toEqual({ winner: null, tie: true });
   });
   it("handles no candidates", () => {
     expect(suggestWinner([])).toEqual({ winner: null, tie: false });
@@ -26,7 +26,7 @@ describe("identityStatusAfterAdd", () => {
 
 describe("suggestWinner same-player tie (review #3)", () => {
   it("picks the lower submission id when one player's two photos share a timestamp", () => {
-    const cands = [c(7, 10, "2026-05-02T00:00:00Z"), c(5, 10, "2026-05-02T00:00:00Z")];
+    const cands = [c(7, 10, "2027-05-02T00:00:00Z"), c(5, 10, "2027-05-02T00:00:00Z")];
     expect(suggestWinner(cands)).toEqual({ winner: cands[1], tie: false });
   });
 });

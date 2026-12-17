@@ -8,7 +8,7 @@ export async function POST() {
   try {
     return NextResponse.json({ ticket: await issueTicket(user.id, new Date()) });
   } catch (e) {
-    if (e instanceof GameClosed) return NextResponse.json({ error: "Game closed" }, { status: 403 });
+    if (e instanceof GameClosed) return NextResponse.json({ error: e.message }, { status: 403 });
     throw e;
   }
 }

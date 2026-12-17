@@ -1,6 +1,7 @@
 import exifr from "exifr";
 import { PHONE_MAKES, EDITING_SOFTWARE } from "./constants";
 import { zonedToUtc } from "@/lib/time";
+import { GAME_YEAR } from "@/lib/game/year";
 
 export type MetaFlag = "non_phone_make" | "new_device_for_player";
 export type MetaResult =
@@ -61,7 +62,7 @@ export function evaluateMetadata(tags: Tags, ctx: { playerKnownModels: string[] 
 
   const local = parseExifDate(str(tags.DateTimeOriginal));
   if (!local) return { ok: false, reason: "No 'date taken' in the photo. Upload the original from your camera roll." };
-  if (local.y !== 2026) return { ok: false, reason: `Taken on ${local.iso} — only photos taken in 2026 count.` };
+  if (local.y !== GAME_YEAR) return { ok: false, reason: `Taken on ${local.iso} — only photos taken in ${GAME_YEAR} count.` };
 
   const tool = `${str(tags.Software)} ${str(tags.CreatorTool)}`.toLowerCase();
   for (const [needle, name] of Object.entries(EDITING_SOFTWARE)) {

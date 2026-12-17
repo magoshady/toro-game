@@ -50,7 +50,7 @@ describe("processSubmission", () => {
   });
 
   it("awards a first-time bull", async () => {
-    const url = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:04:01 10:00:00", offset: "+11:00" }));
+    const url = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:04:01 10:00:00", offset: "+11:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: url, previewUrl: url }, deps(async () => bull()));
     expect(r.status).toBe("accepted");
     const [ident] = await db.select().from(schema.identities);
@@ -58,7 +58,7 @@ describe("processSubmission", () => {
   });
 
   it("stores exactly one row when the same photo is submitted twice at once (Review Focus 5)", async () => {
-    const photo = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:04:01 10:00:00" });
+    const photo = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:04:01 10:00:00" });
     const u1 = await put("o1", photo);
     const u2 = await put("o2", Buffer.from(photo));
     const d = deps(async () => bull());
@@ -74,16 +74,16 @@ describe("processSubmission", () => {
   it("rejects the same image re-saved (perceptual match)", async () => {
     const sharp = (await import("sharp")).default;
     const gradient = await sharp(Buffer.from(Array.from({ length: 64 * 48 * 3 }, (_, i) => (i * 7) % 256)), { raw: { width: 64, height: 48, channels: 3 } }).resize(400, 300).png().toBuffer();
-    const base = await sharp(gradient).jpeg().withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: "2026:04:01 10:00:00" } }).toBuffer();
-    const resaved = await sharp(gradient).jpeg({ quality: 60 }).withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: "2026:04:01 10:00:01" } }).toBuffer();
+    const base = await sharp(gradient).jpeg().withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: "2027:04:01 10:00:00" } }).toBuffer();
+    const resaved = await sharp(gradient).jpeg({ quality: 60 }).withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: "2027:04:01 10:00:01" } }).toBuffer();
     await processSubmission({ userId: ana, originalUrl: await put("o1", base), previewUrl: "o1" }, deps(async () => bull()));
     const r = await processSubmission({ userId: rodri, originalUrl: await put("o2", resaved), previewUrl: "o2" }, deps(async () => bull()));
     expect(r).toMatchObject({ status: "rejected", reason: "Same image as one already submitted by ana." });
   });
 
   it("gives a contested logo straight to the earliest photo by UTC (no admin step)", async () => {
-    const late = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00", offset: "+10:00", colour: { r: 10, g: 10, b: 200 } }));
-    const early = await put("o2", await fakePhonePhoto({ make: "Google", model: "Pixel 9", dateTimeOriginal: "2026:06:01 09:00:00", offset: "+02:00", colour: { r: 200, g: 200, b: 10 } }));
+    const late = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00", offset: "+10:00", colour: { r: 10, g: 10, b: 200 } }));
+    const early = await put("o2", await fakePhonePhoto({ make: "Google", model: "Pixel 9", dateTimeOriginal: "2027:06:01 09:00:00", offset: "+02:00", colour: { r: 200, g: 200, b: 10 } }));
     const first = await processSubmission({ userId: ana, originalUrl: late, previewUrl: late }, deps(async () => bull()));
     const labelsSeen: string[][] = [];
     const second = await processSubmission(
@@ -99,8 +99,8 @@ describe("processSubmission", () => {
   });
 
   it("keeps a single player's repeat of their own brand awarded to their earliest photo", async () => {
-    const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00", colour: { r: 10, g: 200, b: 10 } }));
-    const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:03:10 09:00:00", colour: { r: 250, g: 0, b: 250 } }));
+    const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00", colour: { r: 10, g: 200, b: 10 } }));
+    const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:03:10 09:00:00", colour: { r: 250, g: 0, b: 250 } }));
     const first = await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => bull()));
     const second = await processSubmission({ userId: ana, originalUrl: b, previewUrl: b }, deps(async () => bull({ matches_existing: "Osborne bull" })));
     const [ident] = await db.select().from(schema.identities);
@@ -109,7 +109,7 @@ describe("processSubmission", () => {
   });
 
   it("rejects a cow with horns with the AI's reason", async () => {
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
       deps(async () => bull({ is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true }, reason: "That's a cow with horns." })));
     expect(r).toMatchObject({ status: "rejected", reason: "That's a cow with horns." });
@@ -117,7 +117,7 @@ describe("processSubmission", () => {
   });
 
   it("sends AI failures to the admin review queue", async () => {
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
       deps(async () => ({ kind: "needs_review", why: "The AI judge was unavailable (529)." })));
     expect(r).toMatchObject({ status: "pending" });
@@ -126,8 +126,8 @@ describe("processSubmission", () => {
   });
 
   it("gives each live bull photo its own point", async () => {
-    const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00", colour: { r: 1, g: 2, b: 3 } }));
-    const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:11 09:00:00", colour: { r: 255, g: 255, b: 255 } }));
+    const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00", colour: { r: 1, g: 2, b: 3 } }));
+    const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:11 09:00:00", colour: { r: 255, g: 255, b: 255 } }));
     const live = bull({ kind: "live_bull", identity: "Black bull in a paddock" });
     await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => live));
     await processSubmission({ userId: rodri, originalUrl: b, previewUrl: b }, deps(async () => live));
@@ -142,8 +142,8 @@ describe("perceptual match on featureless photos", () => {
     const plain = (rgb: { r: number; g: number; b: number }, date: string) =>
       sharp({ create: { width: 400, height: 300, channels: 3, background: rgb } })
         .jpeg().withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: date } }).toBuffer();
-    const a = await put("o1", await plain({ r: 5, g: 5, b: 5 }, "2026:04:01 22:00:00"));
-    const b = await put("o2", await plain({ r: 20, g: 10, b: 0 }, "2026:04:02 22:00:00"));
+    const a = await put("o1", await plain({ r: 5, g: 5, b: 5 }, "2027:04:01 22:00:00"));
+    const b = await put("o2", await plain({ r: 20, g: 10, b: 0 }, "2027:04:02 22:00:00"));
     await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => bull({ kind: "live_bull", identity: "Bull at night" })));
     const r = await processSubmission({ userId: rodri, originalUrl: b, previewUrl: b }, deps(async () => bull({ kind: "live_bull", identity: "Bull at dusk" })));
     expect(r.status).toBe("accepted");
@@ -164,7 +164,7 @@ describe("what the AI judges (review #1)", () => {
   });
 
   it("rejects an original that can't be decoded instead of trusting the preview", async () => {
-    const exifOnly = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:04:01 10:00:00" });
+    const exifOnly = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:04:01 10:00:00" });
     const dqt = exifOnly.indexOf(Buffer.from([0xff, 0xdb]));
     const broken = Buffer.concat([exifOnly.subarray(0, dqt), Buffer.alloc(5000, 7)]);
     const o = await put("o1", broken);
@@ -179,7 +179,7 @@ describe("what the AI judges (review #1)", () => {
 describe("AI names a group that doesn't exist (review #2)", () => {
   it("still makes a call: starts a new group under the AI's name and flags it for the admin to see", async () => {
     await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" });
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:10 09:00:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
       deps(async () => bull({ identity: "Osborne Bull silhouette", matches_existing: "Osborne Bull (roadside)" })));
     expect(r.status).toBe("accepted");
@@ -230,7 +230,7 @@ describe("videos", () => {
     const [row] = await db.select().from(schema.submissions);
     expect(row).toMatchObject({ media: "video", make: "Apple", model: "iPhone 15 Pro", previewUrl: "preview-1" });
     expect(row.durationS).toBeCloseTo(31, 0);
-    expect(row.takenAtUtc!.toISOString()).toBe("2026-03-15T04:24:46.000Z");
+    expect(row.takenAtUtc!.toISOString()).toBe("2027-03-15T04:24:46.000Z");
     const [ident] = await db.select().from(schema.identities);
     expect(ident).toMatchObject({ status: "awarded", winnerSubmissionId: r.id });
   });
@@ -257,7 +257,7 @@ describe("videos", () => {
 
 describe("the AI always makes the call", () => {
   it("an unsure 'cow' verdict is a no point (the player can appeal), not a wait", async () => {
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:02:22 16:07:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:02:22 16:07:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
       is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true, ambiguous: true },
       reason: "The darker one in the distance might be a young bull, but it's too far to confirm.",
@@ -267,7 +267,7 @@ describe("the AI always makes the call", () => {
   });
 
   it("still rejects a screen photo even if the AI is unsure about the animal", async () => {
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:02:22 16:07:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:02:22 16:07:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
       flags: { ...okFlags, screen_photo: true, ambiguous: true }, reason: "That's a laptop screen.",
     })));
@@ -277,7 +277,7 @@ describe("the AI always makes the call", () => {
 
 describe("the AI always makes the call (more)", () => {
   it("an unsure 'bull' verdict scores", async () => {
-    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:05:06 10:36:00" }));
+    const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:05:06 10:36:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({ flags: { ...okFlags, ambiguous: true } })));
     expect(r.status).toBe("accepted");
   });
@@ -286,15 +286,15 @@ describe("the AI always makes the call (more)", () => {
 describe("rejudgeWaiting (retroactive)", () => {
   it("re-judges photos left waiting and settles old waiting groups to the earliest photo", async () => {
     const { rejudgeWaiting } = await import("@/lib/game/rejudge");
-    const preview = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2026:06:13 18:47:00" });
+    const preview = await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:13 18:47:00" });
     blobs.set("prev-1", preview);
     const [waiting] = await db.insert(schema.submissions).values({
       userId: ana, originalUrl: "orig-1", previewUrl: "prev-1", sha256: "w1", status: "pending",
-      reason: "Unsure. The admin will make the final call.", takenAtUtc: new Date("2026-06-13T08:47:40Z"), flags: ["ai_ambiguous"], dhash: "0f0f0f0f0f0f0f0f",
+      reason: "Unsure. The admin will make the final call.", takenAtUtc: new Date("2027-06-13T08:47:40Z"), flags: ["ai_ambiguous"], dhash: "0f0f0f0f0f0f0f0f",
     }).returning();
     const [grp] = await db.insert(schema.identities).values({ kind: "logo", label: "Red Bull logo", status: "pending" }).returning();
-    const [late] = await db.insert(schema.submissions).values({ userId: ana, originalUrl: "a", previewUrl: "a", sha256: "g1", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2026-05-02T00:00:00Z") }).returning();
-    const [early] = await db.insert(schema.submissions).values({ userId: rodri, originalUrl: "b", previewUrl: "b", sha256: "g2", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2026-05-01T00:00:00Z") }).returning();
+    const [late] = await db.insert(schema.submissions).values({ userId: ana, originalUrl: "a", previewUrl: "a", sha256: "g1", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2027-05-02T00:00:00Z") }).returning();
+    const [early] = await db.insert(schema.submissions).values({ userId: rodri, originalUrl: "b", previewUrl: "b", sha256: "g2", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2027-05-01T00:00:00Z") }).returning();
     void late;
 
     const judged: Buffer[] = [];
