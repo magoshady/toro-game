@@ -1,6 +1,6 @@
 # Modo Albiceleste 🇦🇷📸
 
-**Spot · Snap · Score — 2027.** Players upload original phone photos and videos of anything to do with the Argentina national football team that they come across in real life. Claude judges each one and scores it **1–5 for how random it is**: an Argentina shirt in Buenos Aires is 1 point, the Messi-kissing-the-World-Cup tattoo on a Chinese guy is 5. The scoreboard stays hidden until results are revealed.
+**Spot · Snap · Score — 2027.** Players upload original phone photos and videos of anything to do with the Argentina national football team that they come across in real life. Claude judges each one and scores it **1–5 for how random it is**: an Argentina shirt around Sydney (where the players live) is 1 point, the Messi-kissing-the-World-Cup tattoo on a Chinese guy is 5. The scoreboard stays hidden until results are revealed.
 
 (2026 was Modo Toro, the bull hunt. Migration `0004_albiceleste` wiped that game's data and kept the player accounts.)
 

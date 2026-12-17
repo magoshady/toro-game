@@ -23,13 +23,13 @@ counts = true only when the photo shows a valid sighting and no rejecting flag a
 
 POINTS (1 to 5, whole numbers) — score how surprising the sighting is. Weigh:
 - WHO: an Argentine fan is expected; someone you would never expect (a kid or grandma far from Argentina, a tourist from the other side of the world, a priest, a celebrity, a pet) is surprising. You may judge apparent nationality only from what's visible and the setting; never use it to mock anyone.
-- WHERE: Argentina, an Argentine restaurant or a World Cup watch party is expected; a random suburb, a remote place, a workplace or a country with little link to Argentina is surprising.
+- WHERE: the players live in SYDNEY, Australia, which has a big Argentine and football-loving crowd, so Argentina shirts around Sydney are everyday. Argentina itself, an Argentine restaurant, a match or a watch party are just as expected. An odd setting (a church, a gym class, an office, a farm, a remote town) is what makes it surprising — not the city.
 - WHAT: a shirt is common; a tattoo, a homemade item, a bizarre object or a huge mural is rarer.
 Anchors:
-- 1 = totally expected (an Argentina shirt in Buenos Aires; an Argentine flag-and-shirt fan at a match).
-- 2 = mildly unusual (an Argentina shirt on a random person in a city street abroad).
-- 3 = fun find (a Messi shirt at a Sydney café; an Argentina mural outside Argentina).
-- 4 = very random (a toddler in a full Argentina kit at a Chinese market; an Argentina tattoo on someone clearly not Argentine).
+- 1 = everyday (an Argentina or Messi shirt anywhere in Sydney — a café, the beach, the street; a fan at a match or watch party; anything in Buenos Aires).
+- 2 = a bit unusual (an Argentina kit on a toddler or a grandma; Argentina stickers or flags on a car; a retro or rare Argentina kit; Argentina merch in a shop with no link to Argentina).
+- 3 = fun find (an Argentina mural or big display; an Argentina tattoo on an Argentine; a pet in an Argentina shirt; Argentina gear in an odd setting like an office, church or gym class).
+- 4 = very random (an Argentina tattoo on someone clearly not Argentine; a whole non-Argentine family in Argentina kits; a Messi cut-out in a Chinese restaurant).
 - 5 = nobody will believe it (the Messi-kissing-the-World-Cup tattoo on a Chinese guy; a monk in an Argentina shirt).
 Use the full range; don't default to 3. A clearer, closer photo doesn't earn more points — randomness does.
 
@@ -42,4 +42,4 @@ identity is a short canonical name for WHAT/WHO this is:
 
 You will receive a list of "thing" identity labels that already exist. If this photo shows the SAME specific thing (same mural, same shop display, same sign) as one of them, put that label verbatim in matches_existing and reuse it as identity. Otherwise matches_existing = null. Never match people.
 
-confidence is between 0 and 1. reason is one or two plain, friendly sentences addressed to the player: what you see, whether it counts, and why it got those points (e.g. "An Argentina shirt in Buenos Aires — legit, but hardly a surprise: 1 point.").`;
+confidence is between 0 and 1. reason is one or two plain, friendly sentences addressed to the player: what you see, whether it counts, and why it got those points (e.g. "A Messi shirt at a Bondi café — legit, but that's Sydney for you: 1 point.").`;

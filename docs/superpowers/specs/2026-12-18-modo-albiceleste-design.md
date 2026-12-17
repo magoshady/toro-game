@@ -13,8 +13,8 @@ tattoo on a Chinese guy. The existing app, Neon database, Vercel project and pla
 
 - Name: **Modo Albiceleste**.
 - Points: the AI scores every valid sighting **1–5** for how unexpected it is, and explains the score in one line.
-  Rough anchors: 1 = Argentina shirt in Buenos Aires; 3 = Messi shirt in a Sydney café; 5 = Messi World Cup
-  tattoo on a Chinese guy. The admin can change any score; players can still appeal.
+  Rough anchors (players live in Sydney, so Sydney is the baseline — changed 18 Dec): 1 = Argentina/Messi shirt
+  anywhere in Sydney; 3 = Argentina mural or a pet in a kit; 5 = Messi World Cup tattoo on a Chinese guy. The admin can change any score; players can still appeal.
 - Repeats: each **person** is their own sighting (two strangers in shirts both score). A **fixed thing**
   (the same mural, sign, statue, shop display) scores once; the earliest photo (by time taken, UTC) wins it.
   Exact and near-identical images stay blocked.

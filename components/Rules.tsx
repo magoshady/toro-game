@@ -1,8 +1,8 @@
 const scale: [number, string, string][] = [
-  [1, "Expected", "An Argentina shirt in Buenos Aires. A fan in full kit at a match."],
-  [2, "Mildly unusual", "An Argentina shirt on a random person walking down a street abroad."],
-  [3, "Fun find", "A Messi shirt at a Sydney café. An Argentina mural outside Argentina."],
-  [4, "Very random", "A toddler in a full Argentina kit at a Chinese market. An Argentina tattoo on someone clearly not Argentine."],
+  [1, "Everyday", "An Argentina or Messi shirt anywhere in Sydney: a café, the beach, the street. A fan at a match or watch party."],
+  [2, "A bit unusual", "A toddler or a grandma in an Argentina kit. Argentina stickers on a car. A rare retro kit."],
+  [3, "Fun find", "An Argentina mural. An Argentina tattoo on an Argentine. A dog in an Argentina shirt. Argentina gear at the office or in church."],
+  [4, "Very random", "An Argentina tattoo on someone clearly not Argentine. A Messi cut-out in a Chinese restaurant."],
   [5, "Nobody will believe it", "The Messi-kissing-the-World-Cup tattoo on a Chinese guy. A monk in an Argentina shirt."],
 ];
 
@@ -45,7 +45,7 @@ export function Rules({ opensLabel, closesLabel }: { opensLabel: string; closesL
           <h3 className="font-display text-2xl">THE MORE RANDOM, THE MORE POINTS</h3>
           <p className="mb-2">
             Every sighting that counts scores <strong>1 to 5 points</strong>. The AI judge looks at <strong>who</strong> (an Argentine fan
-            or someone you&apos;d never expect), <strong>where</strong> (Buenos Aires or a random corner of the world) and{" "}
+            or someone you&apos;d never expect), <strong>where</strong> (we live in Sydney, so Sydney itself is the baseline; odd places score more) and{" "}
             <strong>what</strong> (a shirt or a full-back tattoo), and explains its score.
           </p>
           <ol className="flex flex-col gap-1.5">
