@@ -4,7 +4,7 @@ import {
 import { sql } from "drizzle-orm";
 
 export const roleEnum = pgEnum("role", ["player", "admin"]);
-export const identityKindEnum = pgEnum("identity_kind", ["live_bull", "logo", "word", "artwork", "object"]);
+export const identityKindEnum = pgEnum("identity_kind", ["person", "thing"]);
 export const identityStatusEnum = pgEnum("identity_status", ["awarded", "pending"]);
 export const submissionStatusEnum = pgEnum("submission_status", ["rejected", "pending", "accepted"]);
 export const mediaEnum = pgEnum("media", ["photo", "video"]);
@@ -28,8 +28,8 @@ export const identities = pgTable("identities", {
   decidedAt: timestamp("decided_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
-  // One group per bull: the same brand/word can't get two groups (live bulls are one group per photo).
-  uniqueIndex("identities_label_unique").on(sql`lower(${t.label})`).where(sql`${t.kind} <> 'live_bull'`),
+  // One group per fixed thing (the same mural/sign can't get two groups). People are one group per photo.
+  uniqueIndex("identities_label_unique").on(sql`lower(${t.label})`).where(sql`${t.kind} <> 'person'`),
 ]);
 
 export const submissions = pgTable("submissions", {
@@ -53,6 +53,8 @@ export const submissions = pgTable("submissions", {
   aiResult: jsonb("ai_result").$type<Record<string, unknown> | null>(),
   flags: jsonb("flags").$type<string[]>().notNull().default([]),
   identityId: integer("identity_id").references(() => identities.id),
+  /** 1–5 for how random the sighting is (AI, admin can change). Null until accepted. */
+  points: integer("points"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
