@@ -3,7 +3,7 @@ import { schema, type DB } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
 import { photoOutcome } from "./outcome";
-import { attachToIdentity, refreshIdentity } from "./pipeline";
+import { attachToIdentity, clampPoints, refreshIdentity } from "./pipeline";
 import type { IdentityKind } from "@/lib/db/schema";
 
 async function outcomeOf(db: Pick<DB, "select">, submissionId: number) {
@@ -37,6 +37,7 @@ export async function openAppealCount(db: DB): Promise<number> {
 export async function resolveAppeal(
   db: DB, admin: SessionUser, appealId: number, decision: "upheld" | "denied", response: string,
   identity?: { label: string; kind: IdentityKind },
+  points?: number,
 ) {
   assertAdmin(admin);
   if (!response.trim()) throw new Error("Write a reply for the player");
@@ -47,16 +48,18 @@ export async function resolveAppeal(
 
     if (decision === "upheld") {
       if (s.status === "accepted" && s.identityId) {
+        if (points != null) await tx.update(schema.submissions).set({ points: clampPoints(points) }).where(eq(schema.submissions.id, s.id));
         await tx.update(schema.identities)
           .set({ status: "awarded", winnerSubmissionId: s.id, decidedBy: admin.id, decidedAt: new Date(), decisionNote: `Appeal: ${response}` })
           .where(eq(schema.identities.id, s.identityId));
       } else {
-        const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string };
+        const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string; points?: number };
         const label = identity?.label.trim() || ai.identity;
-        const kind = identity?.kind ?? (ai.kind && ai.kind !== "none" ? (ai.kind as IdentityKind) : "object");
-        if (!label) throw new Error("Name the bull so it can be grouped");
+        const kind = identity?.kind ?? (ai.kind && ai.kind !== "none" ? (ai.kind as IdentityKind) : "thing");
+        if (!label) throw new Error("Name the sighting so it can be grouped");
         const old = s.identityId;
-        await tx.update(schema.submissions).set({ status: "accepted", reason: response, identityId: null, flags: [] }).where(eq(schema.submissions.id, s.id));
+        const pts = clampPoints(points ?? (ai.points || 1));
+        await tx.update(schema.submissions).set({ status: "accepted", reason: response, identityId: null, flags: [], points: pts }).where(eq(schema.submissions.id, s.id));
         if (old) await refreshIdentity(tx, old);
         await attachToIdentity(tx, s.id, { kind, identity: label, matches_existing: null });
       }

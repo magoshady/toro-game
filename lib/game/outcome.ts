@@ -1,11 +1,18 @@
-export type Outcome = { label: "Point!" | "No point" | "Judging"; tone: "win" | "lose" | "wait"; note?: string };
+export type Outcome = { label: "Points!" | "No point" | "Judging"; tone: "win" | "lose" | "wait"; points?: number; note?: string };
 
 export function photoOutcome(
-  sub: { id: number; status: "accepted" | "pending" | "rejected"; identityId: number | null },
+  sub: { id: number; status: "accepted" | "pending" | "rejected"; identityId: number | null; points?: number | null },
   identity: { status: "awarded" | "pending"; winnerSubmissionId: number | null } | null,
 ): Outcome {
   if (sub.status === "rejected") return { label: "No point", tone: "lose" };
   if (sub.status === "pending" || !identity || identity.status === "pending") return { label: "Judging", tone: "wait", note: "The judge couldn't finish this one yet — it will be re-run." };
-  if (identity.winnerSubmissionId === sub.id) return { label: "Point!", tone: "win" };
-  return { label: "No point", tone: "lose", note: "This bull was already scored with an earlier photo." };
+  if (identity.winnerSubmissionId === sub.id) return { label: "Points!", tone: "win", points: sub.points ?? 1 };
+  return { label: "No point", tone: "lose", note: "Someone already scored this one with an earlier photo." };
+}
+
+/** "+3 POINTS", "+1 POINT", "NO POINT", "JUDGING". */
+export function outcomeBadge(o: Outcome): string {
+  if (o.label !== "Points!") return o.label.toUpperCase();
+  const n = o.points ?? 1;
+  return `+${n} ${n === 1 ? "POINT" : "POINTS"}`;
 }

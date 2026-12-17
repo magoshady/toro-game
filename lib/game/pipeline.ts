@@ -6,6 +6,8 @@ import { originalToJpeg } from "@/lib/judge/decode";
 import type { JudgeOutcome, JudgeResult, VideoJudgeResult } from "@/lib/judge/ai";
 import { probeVideo, evaluateVideoMetadata, extractFrames } from "@/lib/judge/video";
 import { identityStatusAfterAdd, suggestWinner } from "./identities";
+import { clampPoints } from "./points";
+export { clampPoints };
 
 export type PipelineDeps = {
   db: DB;
@@ -24,7 +26,7 @@ export type PipelineResult = { id: number | null; status: "accepted" | "pending"
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
-const HARD_REJECT_FLAGS = ["screen_photo", "screenshot", "ai_generated"] as const;
+const HARD_REJECT_FLAGS = ["screen_photo", "screenshot", "ai_generated", "not_football"] as const;
 
 async function usernameOf(db: DB, userId: number) {
   const [u] = await db.select({ username: schema.users.username }).from(schema.users).where(eq(schema.users.id, userId));
@@ -62,16 +64,16 @@ export async function refreshIdentity(tx: Tx, identityId: number, aiAmbiguous = 
     .where(eq(schema.identities.id, identityId));
 }
 
-/** Attach an accepted submission to its bull identity (new or existing) and refresh it. */
+/** Attach an accepted submission to its sighting group (new or existing) and refresh it. */
 export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pick<JudgeResult, "kind" | "identity" | "matches_existing">) {
-  const kind = verdict.kind === "none" ? "object" : verdict.kind;
+  const kind = verdict.kind === "none" ? "thing" : verdict.kind;
   let identityId: number | undefined;
-  if (kind !== "live_bull") {
+  if (kind !== "person") {
     const wanted = (verdict.matches_existing ?? verdict.identity).trim().toLowerCase();
     const [existing] = await tx
       .select({ id: schema.identities.id })
       .from(schema.identities)
-      .where(and(ne(schema.identities.kind, "live_bull"), sql`lower(${schema.identities.label}) = ${wanted}`));
+      .where(and(ne(schema.identities.kind, "person"), sql`lower(${schema.identities.label}) = ${wanted}`));
     identityId = existing?.id;
   }
   if (!identityId) {
@@ -83,7 +85,7 @@ export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pi
       const [existing] = await tx
         .select({ id: schema.identities.id })
         .from(schema.identities)
-        .where(and(ne(schema.identities.kind, "live_bull"), sql`lower(${schema.identities.label}) = ${label.toLowerCase()}`));
+        .where(and(ne(schema.identities.kind, "person"), sql`lower(${schema.identities.label}) = ${label.toLowerCase()}`));
       identityId = existing.id;
     }
   }
@@ -118,13 +120,15 @@ async function knownDevices(db: DB, userId: number) {
 }
 
 async function existingLabels(db: DB) {
-  return (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "live_bull"))).map((l) => l.label);
+  return (await db.select({ label: schema.identities.label }).from(schema.identities).where(ne(schema.identities.kind, "person"))).map((l) => l.label);
 }
 
 export type Decision = {
   status: PipelineResult["status"]; reason: string; aiResult?: Record<string, unknown>; flags: string[];
-  /** When set, the submission joins (or starts) this bull's group. */
+  /** When set, the submission joins (or starts) this sighting's group. */
   attach?: Pick<JudgeResult, "kind" | "identity" | "matches_existing">;
+  /** Accepted only: 1–5. */
+  points?: number;
 };
 
 /** The AI's verdict → the call. The AI always decides; only a technical failure leaves something waiting. */
@@ -134,12 +138,12 @@ export function decide(outcome: JudgeOutcome<JudgeResult>, labels: string[], met
   }
   const v = outcome.result;
   const aiResult = v as unknown as Record<string, unknown>;
-  if (HARD_REJECT_FLAGS.some((f) => v.flags[f]) || !v.is_bull || v.flags.cow_not_bull) {
+  if (HARD_REJECT_FLAGS.some((f) => v.flags[f]) || !v.counts || v.kind === "none") {
     return { status: "rejected", reason: v.reason, aiResult, flags: metaFlags };
   }
-  const unmatched = v.kind !== "live_bull" && !!v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase());
+  const unmatched = v.kind !== "person" && !!v.matches_existing && !labels.some((l) => l.toLowerCase() === v.matches_existing!.trim().toLowerCase());
   return {
-    status: "accepted", reason: v.reason, aiResult,
+    status: "accepted", reason: v.reason, aiResult, points: clampPoints(v.points),
     flags: unmatched ? [...metaFlags, "ai_unmatched_group"] : metaFlags,
     attach: unmatched ? { ...v, matches_existing: null } : v,
   };
@@ -147,7 +151,7 @@ export function decide(outcome: JudgeOutcome<JudgeResult>, labels: string[], met
 
 async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
   const d = decide(outcome, labels, metaFlags);
-  return insert({ ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags }, d.attach ? async (tx, id) => { await attachToIdentity(tx, id, d.attach!); } : undefined);
+  return insert({ ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags, points: d.points ?? null }, d.attach ? async (tx, id) => { await attachToIdentity(tx, id, d.attach!); } : undefined);
 }
 
 export { existingLabels };

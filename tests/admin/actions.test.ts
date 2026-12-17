@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { confirmWinner, mergeIdentities, splitSubmission, renameIdentity, overrideVerdict } from "@/lib/admin/actions";
+import { confirmWinner, mergeIdentities, splitSubmission, renameIdentity, overrideVerdict, setPoints } from "@/lib/admin/actions";
 import { Forbidden, type SessionUser } from "@/lib/auth/guards";
 import { schema, type DB } from "@/lib/db";
 import { freshDb } from "../helpers/db";
@@ -13,11 +13,11 @@ let n = 0;
 async function sub(userId: number, takenAt: string, identityId: number | null, status: "accepted" | "pending" = "accepted") {
   const [s] = await db.insert(schema.submissions).values({
     userId, originalUrl: "o", previewUrl: "p", sha256: `h${n++}`, status, reason: "r", takenAtUtc: new Date(takenAt), identityId,
-    aiResult: { kind: "logo", identity: "Red Bull logo" },
+    aiResult: { kind: "thing", identity: "Red Bull logo" },
   }).returning();
   return s;
 }
-async function ident(label: string, status: "awarded" | "pending" = "pending", kind: "logo" | "word" = "logo") {
+async function ident(label: string, status: "awarded" | "pending" = "pending", kind: "person" | "thing" = "thing") {
   const [i] = await db.insert(schema.identities).values({ label, status, kind }).returning();
   return i;
 }
@@ -91,7 +91,7 @@ describe("admin actions", () => {
 
   it("overrideVerdict accept attaches a review-queue photo to an identity", async () => {
     const s = await sub(player.id, "2027-05-01T00:00:00Z", null, "pending");
-    await overrideVerdict(db, admin, s.id, "accepted", "Definitely a bull — look at the build.", { label: "Black bull, Ronda", kind: "live_bull" });
+    await overrideVerdict(db, admin, s.id, "accepted", "Definitely a bull — look at the build.", { label: "Black bull, Ronda", kind: "person" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
     expect(row).toMatchObject({ status: "accepted", reason: "Definitely a bull — look at the build." });
     expect(await getIdent(row.identityId!)).toMatchObject({ label: "Black bull, Ronda", status: "awarded", winnerSubmissionId: s.id });
@@ -114,7 +114,7 @@ describe("review queue", () => {
     const a = await ident("Red Bull logo", "awarded");
     const s = await sub(player.id, "2027-05-01T00:00:00Z", a.id);
     await db.update(schema.submissions).set({ flags: ["new_device_for_player"] }).where(eq(schema.submissions.id, s.id));
-    await overrideVerdict(db, admin, s.id, "accepted", "Checked with mate — new phone.", { label: "Red Bull logo", kind: "logo" });
+    await overrideVerdict(db, admin, s.id, "accepted", "Checked with mate — new phone.", { label: "Red Bull logo", kind: "thing" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
     expect(row.flags).toEqual([]);
     expect(row.identityId).toBe(a.id);
@@ -125,7 +125,7 @@ describe("rename clash", () => {
   it("explains a name clash instead of a database error", async () => {
     await ident("Osborne bull");
     const b = await ident("Osborne bul");
-    await expect(renameIdentity(db, admin, b.id, "OSBORNE BULL")).rejects.toThrow("Another bull already has that name — merge the two groups instead.");
+    await expect(renameIdentity(db, admin, b.id, "OSBORNE BULL")).rejects.toThrow("Another sighting already has that name — merge the two groups instead.");
   });
 });
 
@@ -135,9 +135,54 @@ describe("rescuing a rejected photo (review #4)", () => {
       userId: player.id, originalUrl: "o", previewUrl: "p", sha256: "rej1", status: "rejected", reason: "Looks like a cow.",
       takenAtUtc: new Date("2027-05-01T00:00:00Z"), aiResult: { kind: "none", identity: "Brown cow" },
     }).returning();
-    await overrideVerdict(db, admin, s.id, "accepted", "That's a bull — look at the scrotum.", { label: "Brown bull, Salamanca", kind: "live_bull" });
+    await overrideVerdict(db, admin, s.id, "accepted", "That's a bull — look at the scrotum.", { label: "Brown bull, Salamanca", kind: "person" });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
     expect(row.status).toBe("accepted");
     expect(await getIdent(row.identityId!)).toMatchObject({ status: "awarded", winnerSubmissionId: s.id });
+  });
+});
+
+describe("setting points (Review Focus 4)", () => {
+  it("changes an accepted sighting's points and logs it", async () => {
+    const a = await ident("Messi mural", "awarded");
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", a.id);
+    await setPoints(db, admin, s.id, 4, "Funnier than the AI thought");
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
+    expect(row.points).toBe(4);
+    const [log] = await db.select().from(schema.auditLog);
+    expect(log).toMatchObject({ action: "set_points", after: { points: 4 }, note: "Funnier than the AI thought" });
+  });
+
+  it("refuses points outside 1–5 or not whole", async () => {
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", null);
+    for (const p of [0, 6, 2.5]) await expect(setPoints(db, admin, s.id, p)).rejects.toThrow("Points must be a whole number from 1 to 5");
+  });
+
+  it("refuses points on a photo that isn't accepted", async () => {
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", null, "pending");
+    await expect(setPoints(db, admin, s.id, 3)).rejects.toThrow("Only accepted sightings have points — accept it first");
+  });
+
+  it("only admins can set points", async () => {
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", null);
+    await expect(setPoints(db, player, s.id, 5)).rejects.toThrow(Forbidden);
+  });
+
+  it("accepting a rejected photo takes the admin's points", async () => {
+    const [s] = await db.insert(schema.submissions).values({
+      userId: player.id, originalUrl: "o", previewUrl: "p", sha256: "rej2", status: "rejected", reason: "Uruguay shirt.",
+      takenAtUtc: new Date("2027-05-01T00:00:00Z"), aiResult: { kind: "none", identity: "Sky-blue shirt", points: 0 },
+    }).returning();
+    await overrideVerdict(db, admin, s.id, "accepted", "That's the 1986 Argentina away kit.", { label: "Man in retro Argentina kit", kind: "person" }, 3);
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
+    expect(row).toMatchObject({ status: "accepted", points: 3 });
+  });
+
+  it("rejecting clears points", async () => {
+    const a = await ident("Messi mural", "awarded");
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", a.id);
+    await db.update(schema.submissions).set({ points: 4 }).where(eq(schema.submissions.id, s.id));
+    await overrideVerdict(db, admin, s.id, "rejected", "It's a Uruguay shirt.");
+    expect((await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id)))[0].points).toBeNull();
   });
 });

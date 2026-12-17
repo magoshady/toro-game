@@ -3,14 +3,14 @@ import type { Identity, Submission, User } from "@/lib/db/schema";
 export type TallyRow = { userId: number; username: string; points: number; pending: number };
 
 export function computeTally(users: Pick<User, "id" | "username">[], identities: Identity[], subs: Submission[]): TallyRow[] {
-  const ownerOf = new Map(subs.map((s) => [s.id, s.userId]));
+  const byId = new Map(subs.map((s) => [s.id, s]));
   const rows = new Map<number, TallyRow>(users.map((u) => [u.id, { userId: u.id, username: u.username, points: 0, pending: 0 }]));
 
   for (const i of identities) {
     if (i.status === "awarded" && i.winnerSubmissionId != null) {
-      const owner = ownerOf.get(i.winnerSubmissionId);
-      const row = owner != null ? rows.get(owner) : undefined;
-      if (row) row.points += 1;
+      const winner = byId.get(i.winnerSubmissionId);
+      const row = winner ? rows.get(winner.userId) : undefined;
+      if (row) row.points += winner!.points ?? 1;
     }
   }
   const pendingIds = new Set(identities.filter((i) => i.status === "pending").map((i) => i.id));

@@ -3,6 +3,7 @@ import { schema, type DB } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
 import { attachToIdentity, refreshIdentity } from "@/lib/game/pipeline";
+import { isValidPoints } from "@/lib/game/points";
 import { setResultsRevealed } from "@/lib/game/settings";
 import type { IdentityKind } from "@/lib/db/schema";
 
@@ -71,12 +72,12 @@ export async function renameIdentity(db: DB, actor: SessionUser, identityId: num
   if (!clean) throw new Error("Name can't be empty");
   await db.transaction(async (tx) => {
     const before = await identityRow(tx, identityId);
-    if (before.kind !== "live_bull") {
+    if (before.kind !== "person") {
       const [clash] = await tx
         .select({ id: schema.identities.id })
         .from(schema.identities)
-        .where(and(ne(schema.identities.id, identityId), ne(schema.identities.kind, "live_bull"), sql`lower(${schema.identities.label}) = ${clean.toLowerCase()}`));
-      if (clash) throw new Error("Another bull already has that name — merge the two groups instead.");
+        .where(and(ne(schema.identities.id, identityId), ne(schema.identities.kind, "person"), sql`lower(${schema.identities.label}) = ${clean.toLowerCase()}`));
+      if (clash) throw new Error("Another sighting already has that name — merge the two groups instead.");
     }
     await tx.update(schema.identities).set({ label: clean }).where(eq(schema.identities.id, identityId));
     await writeAudit(tx, { actorId: actor.id, action: "rename_identity", target: `identity:${identityId}`, before: { label: before.label }, after: { label: clean } });
@@ -86,26 +87,41 @@ export async function renameIdentity(db: DB, actor: SessionUser, identityId: num
 export async function overrideVerdict(
   db: DB, actor: SessionUser, submissionId: number, decision: "accepted" | "rejected", reason: string,
   identity?: { label: string; kind: IdentityKind },
+  points?: number,
 ) {
   assertAdmin(actor);
   if (!reason.trim()) throw new Error("Give the player a reason");
+  if (points != null && !isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
   await db.transaction(async (tx) => {
     const s = await submissionRow(tx, submissionId);
     const oldIdentity = s.identityId;
     if (decision === "rejected") {
-      await tx.update(schema.submissions).set({ status: "rejected", reason, identityId: null, flags: [] }).where(eq(schema.submissions.id, submissionId));
+      await tx.update(schema.submissions).set({ status: "rejected", reason, identityId: null, flags: [], points: null }).where(eq(schema.submissions.id, submissionId));
       if (oldIdentity) await refreshIdentity(tx, oldIdentity);
     } else {
-      const ai = (s.aiResult ?? {}) as { identity?: string; kind?: IdentityKind };
+      const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string; points?: number };
       const label = identity?.label.trim() || ai.identity;
-      const kind = identity?.kind ?? ai.kind ?? "object";
-      if (!label) throw new Error("Name the bull so it can be grouped");
-      await tx.update(schema.submissions).set({ status: "accepted", reason, identityId: null, flags: [] }).where(eq(schema.submissions.id, submissionId));
+      const kind: IdentityKind = identity?.kind ?? (ai.kind === "person" ? "person" : "thing");
+      if (!label) throw new Error("Name the sighting so it can be grouped");
+      const pts = points ?? (isValidPoints(ai.points) ? ai.points : s.points ?? 1);
+      await tx.update(schema.submissions).set({ status: "accepted", reason, identityId: null, flags: [], points: pts }).where(eq(schema.submissions.id, submissionId));
       if (oldIdentity) await refreshIdentity(tx, oldIdentity);
       await attachToIdentity(tx, submissionId, { kind, identity: label, matches_existing: null });
     }
     await writeAudit(tx, { actorId: actor.id, action: "override_verdict", target: `submission:${submissionId}`,
-      before: { status: s.status, reason: s.reason }, after: { status: decision, reason } });
+      before: { status: s.status, reason: s.reason, points: s.points }, after: { status: decision, reason, points: decision === "accepted" ? points ?? null : null } });
+  });
+}
+
+/** Admin changes how many points (1–5) an accepted sighting is worth. */
+export async function setPoints(db: DB, actor: SessionUser, submissionId: number, points: number, note?: string) {
+  assertAdmin(actor);
+  if (!isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
+  await db.transaction(async (tx) => {
+    const s = await submissionRow(tx, submissionId);
+    if (s.status !== "accepted") throw new Error("Only accepted sightings have points — accept it first");
+    await tx.update(schema.submissions).set({ points }).where(eq(schema.submissions.id, submissionId));
+    await writeAudit(tx, { actorId: actor.id, action: "set_points", target: `submission:${submissionId}`, before: { points: s.points }, after: { points }, note });
   });
 }
 

@@ -45,7 +45,7 @@ export async function rejudgeWaiting(deps: PipelineDeps): Promise<{ rejudged: nu
     if (d.status === "pending") { stillWaiting++; continue; }
     await db.transaction(async (tx) => {
       await tx.update(schema.submissions)
-        .set({ status: d.status, reason: d.reason, aiResult: d.aiResult ?? s.aiResult, flags: d.flags })
+        .set({ status: d.status, reason: d.reason, aiResult: d.aiResult ?? s.aiResult, flags: d.flags, points: d.points ?? null })
         .where(eq(schema.submissions.id, s.id));
       if (d.attach) await attachToIdentity(tx, s.id, d.attach);
     });

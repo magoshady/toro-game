@@ -4,22 +4,24 @@ import { z } from "zod";
 import { JUDGE_SYSTEM_PROMPT } from "./prompt";
 
 export const JudgeSchema = z.object({
-  is_bull: z.boolean(),
-  kind: z.enum(["live_bull", "logo", "word", "artwork", "object", "none"]),
+  counts: z.boolean(),
+  kind: z.enum(["person", "thing", "none"]),
   identity: z.string(),
   matches_existing: z.string().nullable(),
+  /** 1–5 for how random the sighting is; 0 when it doesn't count. */
+  points: z.number(),
   flags: z.object({
     screen_photo: z.boolean(),
     screenshot: z.boolean(),
     ai_generated: z.boolean(),
-    cow_not_bull: z.boolean(),
+    not_football: z.boolean(),
     ambiguous: z.boolean(),
   }),
   confidence: z.number(),
   reason: z.string(),
 });
 
-/** Same verdict, plus which still (0-based) shows the bull best — used as the video's thumbnail. */
+/** Same verdict, plus which still (0-based) shows the sighting best — used as the video's thumbnail. */
 export const VideoJudgeSchema = JudgeSchema.extend({ best_frame: z.number() });
 
 export type JudgeResult = z.infer<typeof JudgeSchema>;
@@ -60,7 +62,7 @@ async function ask<S extends typeof JudgeSchema | typeof VideoJudgeSchema>(
 export function judgePhoto(jpeg: Buffer, existingLabels: string[], client: Anthropic = makeJudgeClient()): Promise<JudgeOutcome> {
   return ask(client, JudgeSchema, [
     image(jpeg),
-    { type: "text", text: `Existing identity labels: ${JSON.stringify(existingLabels)}\n\nJudge this photo.` },
+    { type: "text", text: `Existing thing labels: ${JSON.stringify(existingLabels)}\n\nJudge this photo.` },
   ]);
 }
 
@@ -70,11 +72,11 @@ export function judgeVideo(frames: Buffer[], existingLabels: string[], client: A
     {
       type: "text",
       text:
-        `These are ${frames.length} stills taken evenly, in order, from one phone video (often people celebrating a bull sighting). ` +
-        `Judge the video as ONE submission: it scores if a valid bull appears clearly in any still. Pick identity from the clearest view, ` +
-        `and set best_frame to the 0-based index of the still that shows the bull best (or the most relevant still if there's no bull). ` +
-        `Stills that only show people are fine; judge the bull, not the celebration.\n\n` +
-        `Existing identity labels: ${JSON.stringify(existingLabels)}`,
+        `These are ${frames.length} stills taken evenly, in order, from one phone video (often friends celebrating a sighting). ` +
+        `Judge the video as ONE submission: it scores if a valid Argentina-football sighting appears clearly in any still. ` +
+        `Pick identity and points from the clearest view, and set best_frame to the 0-based index of the still that shows it best ` +
+        `(or the most relevant still if there's nothing). Judge the sighting, not the celebration: the players filming themselves don't count as the sighting.\n\n` +
+        `Existing thing labels: ${JSON.stringify(existingLabels)}`,
     },
   ]);
 }

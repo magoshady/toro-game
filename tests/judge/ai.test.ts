@@ -3,9 +3,9 @@ import Anthropic from "@anthropic-ai/sdk";
 import { judgePhoto, type JudgeResult } from "@/lib/judge/ai";
 
 const verdict: JudgeResult = {
-  is_bull: true, kind: "logo", identity: "Osborne bull", matches_existing: null,
-  flags: { screen_photo: false, screenshot: false, ai_generated: false, cow_not_bull: false, ambiguous: false },
-  confidence: 0.95, reason: "Classic Osborne bull silhouette on a roadside billboard.",
+  counts: true, kind: "thing", identity: "Messi World Cup mural — Bondi", matches_existing: null, points: 3,
+  flags: { screen_photo: false, screenshot: false, ai_generated: false, not_football: false, ambiguous: false },
+  confidence: 0.95, reason: "A Messi World Cup mural in Bondi — a fun find: 3 points.",
 };
 
 function stubClient(impl: (params: Record<string, unknown>) => unknown) {
@@ -23,7 +23,7 @@ describe("judgePhoto", () => {
 
   it("asks Opus 5.5 at high effort with the image and existing labels", async () => {
     const { client, parse } = stubClient(() => ({ stop_reason: "end_turn", parsed_output: verdict }));
-    await judgePhoto(jpeg, ["Red Bull logo", "Osborne bull"], client);
+    await judgePhoto(jpeg, ["Messi mural", "El Gaucho flag"], client);
     const params = parse.mock.calls[0][0] as {
       model: string; output_config: { effort: string }; messages: { content: { type: string; source?: { media_type: string; data: string }; text?: string }[] }[];
     };
@@ -32,7 +32,7 @@ describe("judgePhoto", () => {
     expect(params).not.toHaveProperty("thinking");
     const [img, text] = params.messages[0].content;
     expect(img.source).toEqual({ type: "base64", media_type: "image/jpeg", data: jpeg.toString("base64") });
-    expect(text.text).toContain('["Red Bull logo","Osborne bull"]');
+    expect(text.text).toContain('["Messi mural","El Gaucho flag"]');
   });
 
   it("sends refusals to admin review", async () => {
@@ -67,7 +67,7 @@ describe("judgeVideo", () => {
     const { judgeVideo } = await import("@/lib/judge/ai");
     const { client, parse } = stubClient(() => ({ stop_reason: "end_turn", parsed_output: { ...verdict, best_frame: 3 } }));
     const frames = [jpeg, jpeg, jpeg, jpeg];
-    const r = await judgeVideo(frames, ["Osborne bull"], client);
+    const r = await judgeVideo(frames, ["Messi mural"], client);
     expect(r).toEqual({ kind: "verdict", result: { ...verdict, best_frame: 3 } });
     const content = (parse.mock.calls[0][0] as { messages: { content: { type: string; text?: string }[] }[] }).messages[0].content;
     expect(content.filter((c) => c.type === "image")).toHaveLength(4);

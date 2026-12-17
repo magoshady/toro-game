@@ -14,7 +14,7 @@ let n = 0;
 async function sub(userId: number, status: "accepted" | "rejected" | "pending", identityId: number | null = null, takenAt = "2027-05-01T00:00:00Z") {
   const [s] = await db.insert(schema.submissions).values({
     userId, originalUrl: "o", previewUrl: "p", sha256: `h${n++}`, status, reason: "AI said no", identityId, takenAtUtc: new Date(takenAt),
-    aiResult: { kind: "logo", identity: "R.M. Williams logo" },
+    aiResult: { kind: "thing", identity: "R.M. Williams logo" },
   }).returning();
   return s;
 }
@@ -42,14 +42,14 @@ describe("createAppeal", () => {
   });
 
   it("refuses an appeal on a photo that scored", async () => {
-    const [i] = await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" }).returning();
+    const [i] = await db.insert(schema.identities).values({ kind: "thing", label: "Osborne bull", status: "awarded" }).returning();
     const s = await sub(tati.id, "accepted", i.id);
     await db.update(schema.identities).set({ winnerSubmissionId: s.id }).where(eq(schema.identities.id, i.id));
     await expect(createAppeal(db, tati, s.id, "why not")).rejects.toThrow("You can only appeal a photo that got no point.");
   });
 
   it("allows an appeal when someone else's earlier photo took the point", async () => {
-    const [i] = await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" }).returning();
+    const [i] = await db.insert(schema.identities).values({ kind: "thing", label: "Osborne bull", status: "awarded" }).returning();
     const winner = await sub(other.id, "accepted", i.id, "2027-04-01T00:00:00Z");
     await db.update(schema.identities).set({ winnerSubmissionId: winner.id }).where(eq(schema.identities.id, i.id));
     const mine = await sub(tati.id, "accepted", i.id);
@@ -68,7 +68,7 @@ describe("resolveAppeal", () => {
     const s = await sub(tati.id, "rejected");
     await createAppeal(db, tati, s.id, "It's a bull!");
     const [appeal] = await db.select().from(schema.appeals);
-    await resolveAppeal(db, admin, appeal.id, "upheld", "You're right — that's a bull.", { label: "R.M. Williams logo", kind: "logo" });
+    await resolveAppeal(db, admin, appeal.id, "upheld", "You're right — that's a bull.", { label: "R.M. Williams logo", kind: "thing" });
     const [a] = await db.select().from(schema.appeals);
     expect(a).toMatchObject({ status: "upheld", response: "You're right — that's a bull.", resolvedBy: admin.id });
     const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
@@ -80,7 +80,7 @@ describe("resolveAppeal", () => {
   });
 
   it("upholding an appeal on a lost contest gives the point to the appellant", async () => {
-    const [i] = await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" }).returning();
+    const [i] = await db.insert(schema.identities).values({ kind: "thing", label: "Osborne bull", status: "awarded" }).returning();
     const winner = await sub(other.id, "accepted", i.id, "2027-04-01T00:00:00Z");
     await db.update(schema.identities).set({ winnerSubmissionId: winner.id }).where(eq(schema.identities.id, i.id));
     const mine = await sub(tati.id, "accepted", i.id);

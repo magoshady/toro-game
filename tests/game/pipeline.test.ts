@@ -8,10 +8,15 @@ import { schema, type DB } from "@/lib/db";
 import { freshDb } from "../helpers/db";
 import { fakePhonePhoto } from "../helpers/photo";
 
-const okFlags = { screen_photo: false, screenshot: false, ai_generated: false, cow_not_bull: false, ambiguous: false };
+// The real iPhone fixtures (HEIC photo, .mov clip) were recorded in 2026; tests using them play a 2026 game.
+const year = vi.hoisted(() => ({ GAME_YEAR: 2027 }));
+vi.mock("@/lib/game/year", () => year);
+const fixturesYear = () => { year.GAME_YEAR = 2026; };
+
+const okFlags = { screen_photo: false, screenshot: false, ai_generated: false, not_football: false, ambiguous: false };
 const bull = (over: Partial<JudgeResult> = {}): JudgeOutcome => ({
   kind: "verdict",
-  result: { is_bull: true, kind: "logo", identity: "Osborne bull", matches_existing: null, flags: okFlags, confidence: 0.9, reason: "Osborne bull.", ...over },
+  result: { counts: true, kind: "thing", identity: "Osborne bull", matches_existing: null, points: 3, flags: okFlags, confidence: 0.9, reason: "Osborne bull.", ...over },
 });
 
 let db: DB;
@@ -24,6 +29,7 @@ function deps(judge: (jpeg: Buffer, labels: string[]) => Promise<JudgeOutcome>):
 }
 
 beforeEach(async () => {
+  year.GAME_YEAR = 2027;
   db = await freshDb();
   const [a, r] = await db.insert(schema.users).values([
     { username: "ana", passwordHash: "x" }, { username: "rodri", passwordHash: "x" },
@@ -111,7 +117,7 @@ describe("processSubmission", () => {
   it("rejects a cow with horns with the AI's reason", async () => {
     const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
-      deps(async () => bull({ is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true }, reason: "That's a cow with horns." })));
+      deps(async () => bull({ counts: false, kind: "none", flags: { ...okFlags, not_football: true }, reason: "That's a cow with horns." })));
     expect(r).toMatchObject({ status: "rejected", reason: "That's a cow with horns." });
     expect(await db.select().from(schema.identities)).toHaveLength(0);
   });
@@ -128,7 +134,7 @@ describe("processSubmission", () => {
   it("gives each live bull photo its own point", async () => {
     const a = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00", colour: { r: 1, g: 2, b: 3 } }));
     const b = await put("o2", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:11 09:00:00", colour: { r: 255, g: 255, b: 255 } }));
-    const live = bull({ kind: "live_bull", identity: "Black bull in a paddock" });
+    const live = bull({ kind: "person", identity: "Black bull in a paddock" });
     await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => live));
     await processSubmission({ userId: rodri, originalUrl: b, previewUrl: b }, deps(async () => live));
     const idents = await db.select().from(schema.identities);
@@ -144,14 +150,49 @@ describe("perceptual match on featureless photos", () => {
         .jpeg().withExif({ IFD0: { Make: "Apple", Model: "iPhone 15" }, IFD2: { DateTimeOriginal: date } }).toBuffer();
     const a = await put("o1", await plain({ r: 5, g: 5, b: 5 }, "2027:04:01 22:00:00"));
     const b = await put("o2", await plain({ r: 20, g: 10, b: 0 }, "2027:04:02 22:00:00"));
-    await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => bull({ kind: "live_bull", identity: "Bull at night" })));
-    const r = await processSubmission({ userId: rodri, originalUrl: b, previewUrl: b }, deps(async () => bull({ kind: "live_bull", identity: "Bull at dusk" })));
+    await processSubmission({ userId: ana, originalUrl: a, previewUrl: a }, deps(async () => bull({ kind: "person", identity: "Bull at night" })));
+    const r = await processSubmission({ userId: rodri, originalUrl: b, previewUrl: b }, deps(async () => bull({ kind: "person", identity: "Bull at dusk" })));
     expect(r.status).toBe("accepted");
+  });
+});
+
+describe("points", () => {
+  const photo = () => fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:04:01 10:00:00", offset: "+11:00" });
+
+  it("stores the AI's 1–5 points on an accepted sighting", async () => {
+    const u = await put("o1", await photo());
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({ points: 5 })));
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, r.id!));
+    expect(row).toMatchObject({ status: "accepted", points: 5 });
+  });
+
+  it("clamps odd AI points into 1–5 (Review Focus 1)", async () => {
+    const { clampPoints } = await import("@/lib/game/pipeline");
+    expect([7, 2.6, 0, -3, Number.NaN, "4"].map(clampPoints)).toEqual([5, 3, 1, 1, 1, 4]);
+    const u = await put("o1", await photo());
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({ points: 9 })));
+    expect((await db.select().from(schema.submissions).where(eq(schema.submissions.id, r.id!)))[0].points).toBe(5);
+  });
+
+  it("rejects Argentina things with no football link, with no points", async () => {
+    const u = await put("o1", await photo());
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
+      counts: false, kind: "none", points: 0, flags: { ...okFlags, not_football: true }, reason: "A plain Argentine flag on an embassy — no football, no points.",
+    })));
+    expect(r).toMatchObject({ status: "rejected", reason: "A plain Argentine flag on an embassy — no football, no points." });
+    expect((await db.select().from(schema.submissions))[0].points).toBeNull();
+  });
+
+  it("rejects a verdict that says it counts but names no kind", async () => {
+    const u = await put("o1", await photo());
+    const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({ kind: "none" })));
+    expect(r.status).toBe("rejected");
   });
 });
 
 describe("what the AI judges (review #1)", () => {
   it("judges a HEIC original from the original itself, not the browser preview", async () => {
+    fixturesYear();
     const { dHash, hamming } = await import("@/lib/judge/hash");
     const heic = fs.readFileSync("tests/fixtures/iphone-bull.heic");
     const otherImage = fs.readFileSync("tests/fixtures/PHOTO-2026-08-28-10-06-22.jpg");
@@ -178,7 +219,7 @@ describe("what the AI judges (review #1)", () => {
 
 describe("AI names a group that doesn't exist (review #2)", () => {
   it("still makes a call: starts a new group under the AI's name and flags it for the admin to see", async () => {
-    await db.insert(schema.identities).values({ kind: "logo", label: "Osborne bull", status: "awarded" });
+    await db.insert(schema.identities).values({ kind: "thing", label: "Osborne bull", status: "awarded" });
     const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:06:10 09:00:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u },
       deps(async () => bull({ identity: "Osborne Bull silhouette", matches_existing: "Osborne Bull (roadside)" })));
@@ -191,6 +232,7 @@ describe("AI names a group that doesn't exist (review #2)", () => {
 
 describe("stored preview (review #6)", () => {
   it("stores the exact JPEG the AI judged as the photo's preview", async () => {
+    fixturesYear();
     const o = await put("o1", fs.readFileSync("tests/fixtures/iphone-bull.heic"));
     let judged: Buffer | null = null;
     let stored: Buffer | null = null;
@@ -219,9 +261,10 @@ describe("videos", () => {
       storePreview: async (_u, jpeg) => { stored.push(jpeg); return `preview-${stored.length}`; },
     };
   }
-  const videoBull = (best = 2) => ({ kind: "verdict" as const, result: { ...(bull().kind === "verdict" ? (bull() as { result: JudgeResult }).result : ({} as JudgeResult)), kind: "live_bull" as const, identity: "Black bull in a paddock", best_frame: best } });
+  const videoBull = (best = 2) => ({ kind: "verdict" as const, result: { ...(bull().kind === "verdict" ? (bull() as { result: JudgeResult }).result : ({} as JudgeResult)), kind: "person" as const, identity: "Black bull in a paddock", best_frame: best } });
 
   it("judges an iPhone clip from its stills, scores it, and uses the best still as the thumbnail", async () => {
+    fixturesYear();
     let seen = 0;
     const stored: Buffer[] = [];
     const r = await processSubmission({ userId: ana, originalUrl: clip, media: "video" }, videoDeps(async (frames) => { seen = frames.length; return videoBull(2); }, stored));
@@ -230,7 +273,7 @@ describe("videos", () => {
     const [row] = await db.select().from(schema.submissions);
     expect(row).toMatchObject({ media: "video", make: "Apple", model: "iPhone 15 Pro", previewUrl: "preview-1" });
     expect(row.durationS).toBeCloseTo(31, 0);
-    expect(row.takenAtUtc!.toISOString()).toBe("2027-03-15T04:24:46.000Z");
+    expect(row.takenAtUtc!.toISOString()).toBe("2026-03-15T04:24:46.000Z");
     const [ident] = await db.select().from(schema.identities);
     expect(ident).toMatchObject({ status: "awarded", winnerSubmissionId: r.id });
   });
@@ -244,6 +287,7 @@ describe("videos", () => {
   });
 
   it("rejects the same video uploaded twice", async () => {
+    fixturesYear();
     await processSubmission({ userId: ana, originalUrl: clip, media: "video" }, videoDeps(async () => videoBull()));
     const r = await processSubmission({ userId: rodri, originalUrl: clip, media: "video" }, videoDeps(async () => videoBull()));
     expect(r).toMatchObject({ status: "rejected", reason: "This exact video was already submitted by ana." });
@@ -259,7 +303,7 @@ describe("the AI always makes the call", () => {
   it("an unsure 'cow' verdict is a no point (the player can appeal), not a wait", async () => {
     const u = await put("o1", await fakePhonePhoto({ make: "Apple", model: "iPhone 15", dateTimeOriginal: "2027:02:22 16:07:00" }));
     const r = await processSubmission({ userId: ana, originalUrl: u, previewUrl: u }, deps(async () => bull({
-      is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true, ambiguous: true },
+      counts: false, kind: "none", flags: { ...okFlags, not_football: true, ambiguous: true },
       reason: "The darker one in the distance might be a young bull, but it's too far to confirm.",
     })));
     expect(r.status).toBe("rejected");
@@ -292,13 +336,13 @@ describe("rejudgeWaiting (retroactive)", () => {
       userId: ana, originalUrl: "orig-1", previewUrl: "prev-1", sha256: "w1", status: "pending",
       reason: "Unsure. The admin will make the final call.", takenAtUtc: new Date("2027-06-13T08:47:40Z"), flags: ["ai_ambiguous"], dhash: "0f0f0f0f0f0f0f0f",
     }).returning();
-    const [grp] = await db.insert(schema.identities).values({ kind: "logo", label: "Red Bull logo", status: "pending" }).returning();
+    const [grp] = await db.insert(schema.identities).values({ kind: "thing", label: "Red Bull logo", status: "pending" }).returning();
     const [late] = await db.insert(schema.submissions).values({ userId: ana, originalUrl: "a", previewUrl: "a", sha256: "g1", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2027-05-02T00:00:00Z") }).returning();
     const [early] = await db.insert(schema.submissions).values({ userId: rodri, originalUrl: "b", previewUrl: "b", sha256: "g2", status: "accepted", reason: "r", identityId: grp.id, takenAtUtc: new Date("2027-05-01T00:00:00Z") }).returning();
     void late;
 
     const judged: Buffer[] = [];
-    const result = await rejudgeWaiting({ ...deps(async (jpeg) => { judged.push(jpeg); return bull({ is_bull: false, kind: "none", flags: { ...okFlags, cow_not_bull: true }, reason: "Highland cattle don't score." }); }) });
+    const result = await rejudgeWaiting({ ...deps(async (jpeg) => { judged.push(jpeg); return bull({ counts: false, kind: "none", flags: { ...okFlags, not_football: true }, reason: "Highland cattle don't score." }); }) });
     expect(judged).toHaveLength(1);
     expect(result).toMatchObject({ rejudged: 1, groupsSettled: 1 });
     const [w] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, waiting.id));
