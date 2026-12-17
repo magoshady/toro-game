@@ -22,7 +22,7 @@ export type PipelineDeps = {
 };
 
 export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video" };
-export type PipelineResult = { id: number | null; status: "accepted" | "pending" | "rejected"; reason: string };
+export type PipelineResult = { id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number };
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
@@ -102,7 +102,7 @@ function makeInsert(db: DB, base: { userId: number; originalUrl: string; preview
       return await db.transaction(async (tx) => {
         const [s] = await tx.insert(schema.submissions).values({ ...base, ...row }).returning({ id: schema.submissions.id });
         if (after) await after(tx, s.id);
-        return { id: s.id, status: row.status, reason: row.reason };
+        return { id: s.id, status: row.status, reason: row.reason, ...(row.points ? { points: row.points } : {}) };
       });
     } catch (err) {
       if (isUniqueViolation(err)) return (await duplicateResult(db, base.sha256, what)) ?? { id: null, status: "rejected", reason: `This ${what} was already submitted.` };

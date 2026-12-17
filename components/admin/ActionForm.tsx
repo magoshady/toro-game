@@ -14,7 +14,7 @@ export function ActionForm({
   return (
     <form action={formAction} className={className} aria-busy={pending}>
       <fieldset disabled={pending} className="contents">{children}</fieldset>
-      {state?.error && <span className="text-toro-rec text-sm">{state.error}</span>}
+      {state?.error && <span className="text-alb-red text-sm">{state.error}</span>}
       {state?.ok && <span className="text-green-700 text-sm">{state.ok}</span>}
     </form>
   );

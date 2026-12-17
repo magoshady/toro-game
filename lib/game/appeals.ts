@@ -4,6 +4,7 @@ import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
 import { photoOutcome } from "./outcome";
 import { attachToIdentity, clampPoints, refreshIdentity } from "./pipeline";
+import { isValidPoints } from "./points";
 import type { IdentityKind } from "@/lib/db/schema";
 
 async function outcomeOf(db: Pick<DB, "select">, submissionId: number) {
@@ -41,6 +42,7 @@ export async function resolveAppeal(
 ) {
   assertAdmin(admin);
   if (!response.trim()) throw new Error("Write a reply for the player");
+  if (points != null && !isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
   await db.transaction(async (tx) => {
     const [appeal] = await tx.select().from(schema.appeals).where(and(eq(schema.appeals.id, appealId), eq(schema.appeals.status, "open")));
     if (!appeal) throw new Error("Appeal not found or already decided");

@@ -14,7 +14,7 @@ export default async function PlayersPage() {
         {users.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
             <span className="font-semibold">
-              {u.username} {u.role === "admin" && <span className="text-xs bg-toro-black text-toro-neon rounded px-2 py-0.5 ml-1">ADMIN</span>}
+              {u.username} {u.role === "admin" && <span className="text-xs bg-alb-navy text-alb-gold rounded px-2 py-0.5 ml-1">ADMIN</span>}
             </span>
             <ResetPasswordForm userId={u.id} />
           </li>

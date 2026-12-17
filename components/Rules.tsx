@@ -1,29 +1,31 @@
-const notBulls: [string, string][] = [
-  ["🐄 Cows", "Lots of cows have horns (Highland, Longhorn, Ankole…). Udders, a slimmer build and no nose ring give them away."],
-  ["🦬 Highland cattle", "Shaggy coat, long horns ('Highland cows'): never a point in this game, live or on a magnet, toy or logo."],
-  ["🐂 Steers & oxen", "Castrated males: big, often horned, but not bulls. Working oxen with yokes are steers."],
-  ["🐃 Water buffalo", "Wide, swept-back ridged horns that curve down and back. Not a bull."],
-  ["🦬 Bison", "Shaggy hump and beard. Even a 'bull bison' doesn't count."],
-  ["🐂 Yaks", "Long skirt of hair down to the ground."],
-  ["🐐 Goats, rams & sheep", "Curled or back-swept horns on a much smaller animal."],
-  ["🦌 Deer, elk & moose", "Antlers (branched, shed every year), not horns."],
-  ["🦏 Antelope, ibex, rhinos…", "Horned, but not cattle."],
+const scale: [number, string, string][] = [
+  [1, "Expected", "An Argentina shirt in Buenos Aires. A fan in full kit at a match."],
+  [2, "Mildly unusual", "An Argentina shirt on a random person walking down a street abroad."],
+  [3, "Fun find", "A Messi shirt at a Sydney café. An Argentina mural outside Argentina."],
+  [4, "Very random", "A toddler in a full Argentina kit at a Chinese market. An Argentina tattoo on someone clearly not Argentine."],
+  [5, "Nobody will believe it", "The Messi-kissing-the-World-Cup tattoo on a Chinese guy. A monk in an Argentina shirt."],
+];
+
+const notCounting: [string, string][] = [
+  ["🇦🇷 No football link", "A plain Argentine flag on a building, tango, asado, mate, Malbec. It has to be about la Selección."],
+  ["🩵 Wrong sky blue", "Uruguay, Man City, Napoli, Lazio, Guatemala, Racing… Sky blue isn't enough."],
+  ["⚽ Club shirts", "Boca, River, Barcelona, PSG, Inter Miami. Messi in a club kit alone doesn't count; it's the national team only."],
+  ["📱 Your own screens", "Snapping something off your phone, laptop or TV. Billboards, pub screens and projections out in the world do count."],
 ];
 
 const photoRules: string[] = [
-  "Taken with your own phone, in 2026 (date on the photo, local time).",
+  "Taken with your own phone, in 2027 (date on the photo, local time).",
   "Upload the ORIGINAL from your camera roll. Photos saved from WhatsApp or other chats, downloads and screenshots lose their metadata and get rejected automatically.",
   "No editing apps (Photoshop, Lightroom, Snapseed, Canva…) and nothing AI-generated.",
-  "It has to be something you saw out in the world. Digital billboards, venue screens, projections and art installations count. Snapping a bull off your own phone, laptop or TV doesn't.",
   "We check the photo's metadata: phone make and model, date and time taken, and location if it has one.",
   "iPhone: in the photo picker tap Options → Location so the photo keeps where it was taken. It isn't required, but it helps if there's a tie.",
   "RAW / ProRAW (DNG) files can't be judged. Use normal photos.",
-  "🎬 Videos count too: the original clip from your camera roll, recorded in 2026, up to 90 seconds (500 MB). The judge looks at stills from across the clip, so the bull just needs to show clearly at some point. Celebrating is allowed. A video scores like a photo: one point per bull.",
+  "🎬 Videos count too: the original clip from your camera roll, recorded in 2027, up to 90 seconds (500 MB). The judge looks at stills from across the clip, so the sighting just needs to show clearly at some point. Celebrating is allowed. A video scores like a photo.",
 ];
 
-export function Rules({ closesLabel }: { closesLabel: string }) {
+export function Rules({ opensLabel, closesLabel }: { opensLabel: string; closesLabel: string }) {
   return (
-    <details className="group rounded-2xl bg-white border border-black/10 shadow-sm open:shadow-md">
+    <details className="group rounded-2xl bg-white border border-alb-navy/10 shadow-sm open:shadow-md">
       <summary className="cursor-pointer list-none flex items-center justify-between gap-3 p-4">
         <span className="font-display text-3xl leading-none">📜 THE RULES</span>
         <span className="text-sm text-black/50 group-open:hidden">Tap to read</span>
@@ -31,35 +33,44 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
       </summary>
       <div className="px-4 pb-5 flex flex-col gap-5 text-sm leading-relaxed">
         <section>
-          <h3 className="font-display text-2xl">1 POINT PER BULL</h3>
+          <h3 className="font-display text-2xl">WHAT COUNTS</h3>
+          <p>
+            Anything to do with the <strong>Argentina national football team</strong> that you spot out in the real world: shirts and kits
+            (new or retro), scarves and caps, the AFA crest and the three stars, Messi, Maradona, Dibu and the rest in Argentina colours,
+            tattoos, murals, stickers, flags at a match or watch party, shops and signs themed on la Selección.
+          </p>
+        </section>
+
+        <section>
+          <h3 className="font-display text-2xl">THE MORE RANDOM, THE MORE POINTS</h3>
+          <p className="mb-2">
+            Every sighting that counts scores <strong>1 to 5 points</strong>. The AI judge looks at <strong>who</strong> (an Argentine fan
+            or someone you&apos;d never expect), <strong>where</strong> (Buenos Aires or a random corner of the world) and{" "}
+            <strong>what</strong> (a shirt or a full-back tattoo), and explains its score.
+          </p>
+          <ol className="flex flex-col gap-1.5">
+            {scale.map(([n, title, text]) => (
+              <li key={n} className="flex gap-3 items-start rounded-lg bg-alb-celeste/10 p-2">
+                <span className="font-display text-3xl leading-none w-8 text-center text-alb-navy">{n}</span>
+                <span><strong>{title}.</strong> {text}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section>
+          <h3 className="font-display text-2xl">REPEATS</h3>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li><strong>Live bulls:</strong> every different photo of a real bull scores. The same image twice doesn&apos;t.</li>
-            <li><strong>Logos &amp; brands:</strong> each brand scores once for the whole group. Osborne on a red shirt and on a blue shirt is the same bull, so only one point.</li>
-            <li><strong>Words:</strong> &quot;TORO&quot;, &quot;TOROS&quot;, &quot;BULL&quot; or &quot;BULLS&quot; as a whole word, on a real sign or product. Each different business or product counts separately (El Toro Bar ≠ Toro beer). Bulldog, bulletin or Toronto don&apos;t count.</li>
-            <li><strong>Art, statues &amp; objects:</strong> each different piece scores once.</li>
-            <li><strong>Same bull, two players?</strong> The point goes to whoever <em>took</em> the photo first (time on the photo, not when you uploaded it). Disagree? Appeal.</li>
+            <li><strong>People:</strong> every person is their own sighting. Two different strangers in Argentina shirts both score.</li>
+            <li><strong>Things:</strong> the same mural, sign, statue or shop display scores once for the whole group. It goes to whoever <em>took</em> the photo first (time on the photo, not when you uploaded it).</li>
+            <li>The same image twice (or re-saved) never scores twice.</li>
           </ul>
         </section>
 
         <section>
-          <h3 className="font-display text-2xl">WHAT IS A BULL?</h3>
-          <p>
-            An adult male of domestic cattle that hasn&apos;t been castrated: fighting bulls (toros bravos), farm bulls, zebu and Brahman bulls.
-            Look for a <strong>massive neck and shoulders</strong> (often a hump of muscle), a broad head, a heavy front end,
-            a <strong>visible scrotum</strong>, and often a <strong>nose ring</strong>. Horns alone prove nothing: plenty of bulls are hornless,
-            and plenty of cows have horns.
-          </p>
-          <p className="mt-2">
-            <strong>Logos &amp; drawings</strong> are judged the same way: the AI awards the point when it&apos;s clearly a bull
-            (a bull&apos;s build, a charging pose, a nose ring, or a known bull brand like Osborne, Red Bull, Chicago Bulls or Lamborghini).
-            For a plain horned head the AI makes its best call. If you think it got it wrong, <strong>appeal</strong>.
-          </p>
-        </section>
-
-        <section>
-          <h3 className="font-display text-2xl">HORNS, BUT NOT A BULL</h3>
+          <h3 className="font-display text-2xl">DOESN&apos;T COUNT</h3>
           <ul className="grid sm:grid-cols-2 gap-2">
-            {notBulls.map(([title, text]) => (
+            {notCounting.map(([title, text]) => (
               <li key={title} className="rounded-lg bg-black/5 p-2"><strong>{title}</strong><br />{text}</li>
             ))}
           </ul>
@@ -75,9 +86,9 @@ export function Rules({ closesLabel }: { closesLabel: string }) {
         <section>
           <h3 className="font-display text-2xl">JUDGING</h3>
           <ul className="list-disc pl-5 flex flex-col gap-1">
-            <li>An AI judge checks every photo and video and <strong>always makes the call</strong>: point or no point, with the reason.</li>
-            <li>Got <strong>NO POINT</strong> and think it&apos;s wrong? Hit <strong>APPEAL</strong> in My photos and the admin will take a look.</li>
-            <li>Uploads close <strong>{closesLabel}</strong>. The scoreboard stays secret until the results are announced.</li>
+            <li>An AI judge checks every photo and video and <strong>always makes the call</strong>: points or no point, with the reason.</li>
+            <li>The admin can change any score. Got <strong>NO POINT</strong> and think it&apos;s wrong? Hit <strong>APPEAL</strong> in My sightings.</li>
+            <li>Uploads open <strong>{opensLabel}</strong> and close <strong>{closesLabel}</strong>. The scoreboard stays secret until the results are announced.</li>
           </ul>
         </section>
       </div>

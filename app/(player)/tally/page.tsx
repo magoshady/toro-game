@@ -20,11 +20,11 @@ export default async function TallyPage() {
       <ol className="flex flex-col gap-2">
         {rows.map((r, i) => (
           <li key={r.userId}>
-            <Link href={`/tally/${r.userId}`} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm hover:ring-2 hover:ring-toro-neon">
-              <span className={`font-display text-4xl w-12 text-center ${i === 0 ? "text-toro-bull" : "text-black/40"}`}>{i + 1}</span>
+            <Link href={`/tally/${r.userId}`} className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm hover:ring-2 hover:ring-alb-gold">
+              <span className={`font-display text-4xl w-12 text-center ${i === 0 ? "text-alb-gold" : "text-black/40"}`}>{i + 1}</span>
               <span className="flex-1 font-semibold text-lg">{r.username}</span>
               {r.pending > 0 && <span className="text-xs text-black/50">{r.pending} pending</span>}
-              <span className="font-display text-5xl tabular-nums">{r.points}</span>
+              <span className="font-display text-5xl tabular-nums">{r.points}<span className="text-base text-black/40 ml-1">pts</span></span>
             </Link>
           </li>
         ))}

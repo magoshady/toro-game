@@ -3,8 +3,8 @@ import { getDb, schema } from "@/lib/db";
 import { formatSydney } from "@/lib/time";
 
 const labels: Record<string, string> = {
-  confirm_winner: "Awarded a contested bull", merge_identities: "Merged two groups", split_submission: "Split a photo into its own group",
-  rename_identity: "Renamed a bull", override_verdict: "Overrode the AI verdict", reveal_results: "Revealed the results",
+  confirm_winner: "Awarded a contested sighting", merge_identities: "Merged two groups", split_submission: "Split a photo into its own group",
+  rename_identity: "Renamed a sighting", set_points: "Changed the points", override_verdict: "Overrode the AI verdict", reveal_results: "Revealed the results",
   hide_results: "Hid the results", create_player: "Added a player", reset_password: "Reset a password",
 };
 

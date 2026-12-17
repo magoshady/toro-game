@@ -16,12 +16,12 @@ export default async function MyPhotosPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-5xl leading-none">MY PHOTOS</h1>
+      <h1 className="font-display text-5xl leading-none">MY SIGHTINGS</h1>
       {rows.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-black/60 flex flex-col items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/mascots/runner.jpg" alt="" className="w-40" />
-          No toros yet. Go snap some!
+          <img src="/icon.svg" alt="" className="w-28" />
+          No sightings yet. Go find some albiceleste!
         </div>
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

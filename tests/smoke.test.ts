@@ -3,6 +3,6 @@ import { BRAND } from "@/lib/brand";
 
 describe("smoke", () => {
   it("exposes the brand palette", () => {
-    expect(BRAND.neon).toBe("#5fe36b");
+    expect(BRAND.celeste).toBe("#75aadb");
   });
 });

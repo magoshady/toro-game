@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Inter } from "next/font/google";
+import { Archivo, Big_Shoulders } from "next/font/google";
 import "./globals.css";
 
-const bebas = Bebas_Neue({ variable: "--font-bebas", subsets: ["latin"], weight: "400" });
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const display = Big_Shoulders({ variable: "--font-display-face", subsets: ["latin"], weight: ["800", "900"] });
+const body = Archivo({ variable: "--font-body", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Modo Toro",
-  description: "Spot · Snap · Score — the Modo Toro bull hunt.",
+  title: "Modo Albiceleste",
+  description: "Spot · Snap · Score — the 2027 hunt for Argentina football sightings. The more random, the more points.",
 };
 
-export const viewport: Viewport = { themeColor: "#111111", width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0b1f3f", width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${bebas.variable} ${inter.variable} h-full antialiased`}>
+    <html lang="en" className={`${display.variable} ${body.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

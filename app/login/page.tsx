@@ -3,14 +3,20 @@ import { LoginForm } from "./LoginForm";
 
 export default function LoginPage() {
   return (
-    <main className="flex-1 bg-toro-black text-white flex items-center justify-center p-6">
-      <div className="w-full max-w-sm flex flex-col items-center gap-6">
-        <Logo size={120} />
-        <div className="text-center">
-          <h1 className="font-display text-6xl leading-none">MODO TORO</h1>
-          <p className="text-toro-neon text-xs font-bold tracking-[0.3em] mt-2">SPOT · SNAP · SCORE</p>
+    <main className="flex-1 bg-alb-navy text-white flex flex-col">
+      <div className="alb-stripes h-2" aria-hidden />
+      <div className="flex-1 flex items-center justify-center p-6">
+        <div className="w-full max-w-sm flex flex-col items-center gap-6">
+          <Logo size={120} />
+          <div className="text-center">
+            <h1 className="font-display text-6xl leading-[0.85] tracking-wide">
+              MODO<br /><span className="text-alb-celeste">ALBICELESTE</span>
+            </h1>
+            <p className="text-alb-gold text-xs font-bold tracking-[0.3em] mt-3">SPOT · SNAP · SCORE · 2027</p>
+            <p className="text-white/60 text-sm mt-3">The more random the sighting, the more points.</p>
+          </div>
+          <LoginForm />
         </div>
-        <LoginForm />
       </div>
     </main>
   );

@@ -1,16 +1,18 @@
-# Modo Toro 🐂📸
+# Modo Albiceleste 🇦🇷📸
 
-**Spot · Snap · Score.** The year-end judge for the Modo Toro bull hunt. Players upload original phone photos of bulls they saw in 2026. Claude judges each one, the admin settles contested bulls, and the scoreboard stays hidden until results are revealed.
+**Spot · Snap · Score — 2027.** Players upload original phone photos and videos of anything to do with the Argentina national football team that they come across in real life. Claude judges each one and scores it **1–5 for how random it is**: an Argentina shirt in Buenos Aires is 1 point, the Messi-kissing-the-World-Cup tattoo on a Chinese guy is 5. The scoreboard stays hidden until results are revealed.
 
-## How a photo is judged
+(2026 was Modo Toro, the bull hunt. Migration `0004_albiceleste` wiped that game's data and kept the player accounts.)
 
-1. **Metadata (automatic):** the photo must have a phone make/model and a "date taken" in 2026 (local date). It must not be edited in Photoshop, Lightroom, Snapseed and similar apps, and must not be marked as AI-generated. WhatsApp copies and screenshots fail here.
+## How a sighting is judged
+
+1. **Metadata (automatic):** the photo must have a phone make/model and a "date taken" in 2027 (local date). It must not be edited in Photoshop, Lightroom, Snapseed and similar apps, and must not be marked as AI-generated. WhatsApp copies and screenshots fail here.
 2. **Repeat check:** the same file, or the same image re-saved, can't score twice.
-3. **AI judge (Claude Opus 5.5):** is there really a bull? Cows with horns, photos of screens and AI images don't count. Claude also names *which* bull it is ("Osborne bull", "word: TORO — El Toro Bar").
-4. **One point per bull:** the same brand/logo scores once across everyone. The word "toro" on a different business is a different bull. Every live-bull photo scores on its own.
-5. **Contested bulls** (2+ players) wait for the admin, with the earliest photo by UTC preselected.
+3. **AI judge (Claude Opus 5.5):** is it really Argentina national team football? Club shirts, other sky-blue teams, Argentina things with no football link, photos of personal screens and AI images don't count. Claude gives **1–5 points** for randomness (who, where, what) and names the sighting.
+4. **Repeats:** every *person* is their own sighting. A *thing* (the same mural, sign, shop display) scores once across everyone; the earliest photo by UTC wins it.
+5. The admin can change any score, and players can appeal a "No point".
 
-Uploads close **08:00 Sydney time, Saturday 12 December 2026** (`GAME_CLOSES_AT=2026-12-11T21:00:00Z`).
+Uploads open **00:00 Sydney time, 1 January 2027** (`GAME_OPENS_AT=2026-12-31T13:00:00Z`) and close **08:00 Sydney time, Saturday 11 December 2027** (`GAME_CLOSES_AT=2027-12-10T21:00:00Z`).
 
 ## Deploy on Vercel
 
@@ -22,7 +24,8 @@ Uploads close **08:00 Sydney time, Saturday 12 December 2026** (`GAME_CLOSES_AT=
    | `ANTHROPIC_API_KEY` | your key from console.anthropic.com |
    | `SESSION_SECRET` | any random string, 32+ characters |
    | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | the first admin login |
-   | `GAME_CLOSES_AT` | `2026-12-11T21:00:00Z` |
+   | `GAME_OPENS_AT` | `2026-12-31T13:00:00Z` |
+   | `GAME_CLOSES_AT` | `2027-12-10T21:00:00Z` |
 4. Create the tables and the admin (from your machine, with the production `DATABASE_URL` in `.env`):
    ```bash
    npx vercel env pull .env
@@ -33,7 +36,7 @@ Uploads close **08:00 Sydney time, Saturday 12 December 2026** (`GAME_CLOSES_AT=
 
 ## Admin
 
-- **Groups:** bulls snapped by more than one player. Pick who gets the point, merge groups the AI kept apart, or split out a photo that isn't the same bull.
+- **Groups:** things snapped by more than one player. Pick who gets the points, merge groups the AI kept apart, or split out a photo that isn't the same thing. Every accepted photo has a **Set points** picker (1–5).
 - **Review:** photos the AI wasn't sure about or couldn't judge, plus flagged ones (unknown camera, a phone the player never used before).
 - **Players:** add players and reset passwords.
 - **Log:** every admin decision, plus the **Reveal results** switch. Players only see the scoreboard and this log after the reveal.

@@ -21,6 +21,9 @@ async function run(fn: () => Promise<unknown>, ok: string): Promise<ActionState>
 
 const num = (f: FormData, k: string) => Number(f.get(k));
 const txt = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+/** Optional points field: blank → undefined (keep the AI's score). */
+const pts = (f: FormData) => (txt(f, "points") ? Number(txt(f, "points")) : undefined);
+const kindOf = (f: FormData): IdentityKind => (txt(f, "kind") === "person" ? "person" : "thing");
 
 export async function confirmWinnerAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
@@ -42,11 +45,14 @@ export async function overrideAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
   const decision = txt(f, "decision") === "accepted" ? "accepted" : "rejected";
   const label = txt(f, "label");
-  const kind = txt(f, "kind") as IdentityKind;
   return run(
-    () => admin.overrideVerdict(getDb(), me, num(f, "submissionId"), decision, txt(f, "reason"), label ? { label, kind: kind || "object" } : undefined),
+    () => admin.overrideVerdict(getDb(), me, num(f, "submissionId"), decision, txt(f, "reason"), label ? { label, kind: kindOf(f) } : undefined, pts(f)),
     decision === "accepted" ? "Accepted" : "Rejected",
   );
+}
+export async function setPointsAction(_: ActionState, f: FormData) {
+  const me = await requireAdmin();
+  return run(() => admin.setPoints(getDb(), me, num(f, "submissionId"), Number(txt(f, "points"))), "Points saved");
 }
 export async function revealAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
@@ -58,10 +64,9 @@ export async function resolveAppealAction(_: ActionState, f: FormData) {
   const { resolveAppeal } = await import("@/lib/game/appeals");
   const decision = txt(f, "decision") === "upheld" ? "upheld" : "denied";
   const label = txt(f, "label");
-  const kind = (txt(f, "kind") || "object") as IdentityKind;
   return run(
-    () => resolveAppeal(getDb(), me, num(f, "appealId"), decision, txt(f, "reply"), label ? { label, kind } : undefined),
-    decision === "upheld" ? "Appeal upheld — point awarded" : "Appeal denied",
+    () => resolveAppeal(getDb(), me, num(f, "appealId"), decision, txt(f, "reply"), label ? { label, kind: kindOf(f) } : undefined, pts(f)),
+    decision === "upheld" ? "Appeal upheld — points awarded" : "Appeal denied",
   );
 }
 

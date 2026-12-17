@@ -1,10 +1,10 @@
-import type { Outcome } from "@/lib/game/outcome";
+import { outcomeBadge, type Outcome } from "@/lib/game/outcome";
 import type { Appeal } from "@/lib/db/schema";
 import { formatSydney } from "@/lib/time";
 import { AppealButton } from "./AppealButton";
 import { MediaThumb } from "./MediaThumb";
 
-const toneClass = { win: "bg-toro-neon text-toro-black", lose: "bg-toro-rec text-white", wait: "bg-amber-300 text-toro-black" };
+const toneClass = { win: "bg-alb-gold text-alb-navy", lose: "bg-alb-red text-white", wait: "bg-amber-300 text-alb-navy" };
 
 export function VerdictCard(props: {
   id: number; outcome: Outcome; reason: string; takenAtUtc: Date | null; label?: string | null; device?: string | null;
@@ -17,7 +17,7 @@ export function VerdictCard(props: {
       <MediaThumb id={props.id} media={props.media} durationS={props.durationS} />
       <div className="p-3 flex flex-col gap-1.5">
         <span className={`self-start font-display text-lg px-3 py-0.5 rounded-full ${toneClass[props.outcome.tone]}`}>
-          {props.outcome.label.toUpperCase()}
+          {outcomeBadge(props.outcome)}
         </span>
         {props.label && <span className="text-sm font-semibold">{props.label}</span>}
         <p className="text-sm text-black/70">{props.reason}</p>

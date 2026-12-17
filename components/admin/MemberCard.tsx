@@ -2,10 +2,13 @@ import { formatSydney } from "@/lib/time";
 import { MapLink } from "./MapLink";
 import { MediaThumb } from "../MediaThumb";
 import type { Submission } from "@/lib/db/schema";
+import { ActionForm } from "./ActionForm";
+import { PointsSelect } from "./SightingFields";
+import { setPointsAction } from "@/app/admin/actions";
 
 export function MemberCard({ s, who, highlight, children }: { s: Submission; who: string; highlight?: boolean; children?: React.ReactNode }) {
   return (
-    <div className={`rounded-xl bg-white overflow-hidden shadow-sm flex flex-col ${highlight ? "ring-4 ring-toro-neon" : ""}`}>
+    <div className={`rounded-xl bg-white overflow-hidden shadow-sm flex flex-col ${highlight ? "ring-4 ring-alb-gold" : ""}`}>
       {s.media === "video" ? (
         <MediaThumb id={s.id} media="video" durationS={s.durationS} />
       ) : (
@@ -14,12 +17,22 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
         </a>
       )}
       <div className="p-3 text-sm flex flex-col gap-1">
-        <strong>{who}</strong>
+        <div className="flex items-center justify-between gap-2">
+          <strong>{who}</strong>
+          {s.status === "accepted" && <span className="font-display text-xl rounded-full bg-alb-gold px-2 leading-tight">{s.points ?? 1} PTS</span>}
+        </div>
+        {s.status === "accepted" && (
+          <ActionForm action={setPointsAction} className="flex gap-1 items-center text-xs">
+            <input type="hidden" name="submissionId" value={s.id} />
+            <PointsSelect points={s.points ?? undefined} className="rounded border border-black/15 px-1 py-0.5 text-xs bg-white" />
+            <button className="underline">Set points</button>
+          </ActionForm>
+        )}
         <span>{formatSydney(s.takenAtUtc)} Sydney</span>
         <span className="text-xs text-black/50">{s.takenAtUtc ? new Date(s.takenAtUtc).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "no time"}</span>
         <span className="text-xs">{s.make} {s.model}</span>
         <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /></span>
-        {s.flags.length > 0 && <span className="text-xs text-toro-rec">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
+        {s.flags.length > 0 && <span className="text-xs text-alb-red">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
         <p className="text-xs text-black/60">AI: {s.reason}</p>
         {s.aiResult && <AiDetails ai={s.aiResult} />}
         {s.metadata && <FileMetadata meta={s.metadata} />}
@@ -30,13 +43,14 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
 }
 
 function AiDetails({ ai }: { ai: Record<string, unknown> }) {
-  const r = ai as { is_bull?: boolean; kind?: string; identity?: string; matches_existing?: string | null; confidence?: number; flags?: Record<string, boolean> };
+  const r = ai as { counts?: boolean; kind?: string; identity?: string; matches_existing?: string | null; points?: number; confidence?: number; flags?: Record<string, boolean> };
   const raised = Object.entries(r.flags ?? {}).filter(([, v]) => v).map(([k]) => k.replaceAll("_", " "));
   return (
     <details className="text-xs text-black/60">
       <summary className="cursor-pointer">AI details</summary>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2">
-        <dt>Bull?</dt><dd>{r.is_bull ? "yes" : "no"}</dd>
+        <dt>Counts?</dt><dd>{r.counts ? "yes" : "no"}</dd>
+        <dt>AI points</dt><dd>{r.points ?? "—"}</dd>
         <dt>Kind</dt><dd>{r.kind}</dd>
         <dt>Identified as</dt><dd>{r.identity}</dd>
         {r.matches_existing && (<><dt>Matched group</dt><dd>{r.matches_existing}</dd></>)}
