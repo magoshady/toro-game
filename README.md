@@ -9,7 +9,7 @@
 1. **Metadata (automatic):** the photo must have a phone make/model and a "date taken" in 2027 (local date). It must not be edited in Photoshop, Lightroom, Snapseed and similar apps, and must not be marked as AI-generated. WhatsApp copies and screenshots fail here.
 2. **Repeat check:** the same file, or the same image re-saved, can't score twice.
 3. **AI judge (Claude Opus 5.5):** is it really Argentina national team football? Club shirts, other sky-blue teams, Argentina things with no football link, photos of personal screens and AI images don't count. Claude gives **1–5 points** for randomness (who, where, what) and names the sighting.
-4. **Repeats:** every *person* is their own sighting. A *thing* (the same mural, sign, shop display) scores once across everyone; the earliest photo by UTC wins it.
+4. **Repeats:** a *thing* (the same mural, sign, shop display) scores once across everyone; the earliest photo by UTC wins it. Photos taken within 100 m and 15 minutes of each other (by their GPS and time) are also one sighting, person or thing, so several players snapping the same guy at the same party only score once, for whoever shot first. Photos with no location are grouped by the AI only.
 5. The admin can change any score, and players can appeal a "No point".
 
 Uploads open **00:00 Sydney time, 1 January 2027** (`GAME_OPENS_AT=2026-12-31T13:00:00Z`) and close **08:00 Sydney time, Saturday 11 December 2027** (`GAME_CLOSES_AT=2027-12-10T21:00:00Z`).

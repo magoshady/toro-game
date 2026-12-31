@@ -36,6 +36,13 @@
       "when": 1797544610325,
       "tag": "0004_albiceleste",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798723200000,
+      "tag": "0005_nan_location",
+      "breakpoints": true
     }
   ]
 }

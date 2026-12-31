@@ -1,11 +1,11 @@
-import { and, eq, inArray, ne, isNotNull, sql } from "drizzle-orm";
+import { and, asc, between, eq, inArray, ne, isNotNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db";
 import { readMetadata, evaluateMetadata } from "@/lib/judge/metadata";
 import { sha256, dHash, hamming, isInformativeHash, SAME_IMAGE_MAX_DISTANCE } from "@/lib/judge/hash";
 import { originalToJpeg } from "@/lib/judge/decode";
 import type { JudgeOutcome, JudgeResult, VideoJudgeResult } from "@/lib/judge/ai";
 import { probeVideo, evaluateVideoMetadata, extractFrames } from "@/lib/judge/video";
-import { identityStatusAfterAdd, suggestWinner } from "./identities";
+import { identityStatusAfterAdd, sameSpot, suggestWinner, SAME_SPOT_MINUTES } from "./identities";
 import { clampPoints } from "./points";
 export { clampPoints };
 
@@ -68,6 +68,30 @@ export async function refreshIdentity(tx: Tx, identityId: number, aiAmbiguous = 
     .where(eq(schema.identities.id, identityId));
 }
 
+/** A group of the same kind with a photo taken within 100 m and 15 minutes of this one (several players snapping the same thing or person). */
+async function sameSpotIdentity(tx: Tx, submissionId: number, kind: "person" | "thing"): Promise<number | undefined> {
+  const [me] = await tx
+    .select({ lat: schema.submissions.lat, lng: schema.submissions.lng, takenAtUtc: schema.submissions.takenAtUtc })
+    .from(schema.submissions)
+    .where(eq(schema.submissions.id, submissionId));
+  if (!me?.takenAtUtc || me.lat == null || me.lng == null || !Number.isFinite(me.lat) || !Number.isFinite(me.lng)) return undefined;
+  const window = SAME_SPOT_MINUTES * 60_000;
+  const near = await tx
+    .select({ identityId: schema.submissions.identityId, lat: schema.submissions.lat, lng: schema.submissions.lng, takenAtUtc: schema.submissions.takenAtUtc })
+    .from(schema.submissions)
+    .innerJoin(schema.identities, eq(schema.identities.id, schema.submissions.identityId))
+    .where(and(
+      ne(schema.submissions.id, submissionId),
+      ne(schema.submissions.status, "rejected"),
+      eq(schema.identities.kind, kind),
+      isNotNull(schema.submissions.lat),
+      isNotNull(schema.submissions.lng),
+      between(schema.submissions.takenAtUtc, new Date(me.takenAtUtc.getTime() - window), new Date(me.takenAtUtc.getTime() + window)),
+    ))
+    .orderBy(asc(schema.submissions.takenAtUtc), asc(schema.submissions.id));
+  return near.find((n) => sameSpot(me, n))?.identityId ?? undefined;
+}
+
 /** Attach an accepted submission to its sighting group (new or existing) and refresh it. */
 export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pick<JudgeResult, "kind" | "identity" | "matches_existing">) {
   const kind = verdict.kind === "none" ? "thing" : verdict.kind;
@@ -80,6 +104,8 @@ export async function attachToIdentity(tx: Tx, submissionId: number, verdict: Pi
       .where(and(ne(schema.identities.kind, "person"), sql`lower(${schema.identities.label}) = ${wanted}`));
     identityId = existing?.id;
   }
+  // Same place, same moment: one sighting, whoever took the photo first gets the points.
+  identityId ??= await sameSpotIdentity(tx, submissionId, kind);
   if (!identityId) {
     const label = verdict.identity.trim();
     // ON CONFLICT: a concurrent upload may have just created the same group; join it instead of making a twin.

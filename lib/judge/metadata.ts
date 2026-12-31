@@ -31,6 +31,7 @@ export async function readMetadata(original: Buffer): Promise<Tags> {
   return tags;
 }
 
+const finiteOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
 
 function parseExifDate(v: string) {
@@ -84,8 +85,9 @@ export function evaluateMetadata(tags: Tags, ctx: { playerKnownModels: string[] 
   const device = `${make} ${model}`;
   if (ctx.playerKnownModels.length > 0 && !ctx.playerKnownModels.includes(device)) flags.push("new_device_for_player");
 
-  const lat = typeof tags.latitude === "number" ? tags.latitude : null;
-  const lng = typeof tags.longitude === "number" ? tags.longitude : null;
+  // Some phones (or Android's photo picker) leave a GPS block with no coordinates in it; exifr then gives NaN.
+  const lat = finiteOrNull(tags.latitude);
+  const lng = finiteOrNull(tags.longitude);
 
   return {
     ok: true,
