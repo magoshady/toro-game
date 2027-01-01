@@ -13,9 +13,9 @@ export function VerdictCard(props: {
 }) {
   const { appeal } = props;
   return (
-    <li className="rounded-xl bg-white shadow-sm overflow-hidden flex flex-col">
+    <li className="min-w-0 rounded-xl bg-white shadow-sm overflow-hidden flex flex-col">
       <MediaThumb id={props.id} media={props.media} durationS={props.durationS} />
-      <div className="p-3 flex flex-col gap-1.5">
+      <div className="p-3 flex flex-col gap-1.5 min-w-0 break-words">
         <span className={`self-start font-display text-lg px-3 py-0.5 rounded-full ${toneClass[props.outcome.tone]}`}>
           {outcomeBadge(props.outcome)}
         </span>

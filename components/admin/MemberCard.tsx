@@ -6,33 +6,43 @@ import { ActionForm } from "./ActionForm";
 import { PointsSelect } from "./SightingFields";
 import { setPointsAction } from "@/app/admin/actions";
 
+/**
+ * One photo in the admin screens. On a phone it is a row (small thumbnail beside the facts, actions full
+ * width underneath) so a list stays readable; from the sm breakpoint up it is the usual card.
+ */
 export function MemberCard({ s, who, highlight, children }: { s: Submission; who: string; highlight?: boolean; children?: React.ReactNode }) {
+  const thumb = (
+    <MediaThumb id={s.id} media={s.media === "video" ? "video" : undefined} durationS={s.durationS}
+      sizes="(min-width: 768px) 25vw, (min-width: 640px) 50vw, 112px" className="rounded-lg sm:rounded-none" />
+  );
   return (
-    <div className={`rounded-xl bg-white overflow-hidden shadow-sm flex flex-col ${highlight ? "ring-4 ring-alb-gold" : ""}`}>
-      {s.media === "video" ? (
-        <MediaThumb id={s.id} media="video" durationS={s.durationS} />
-      ) : (
-        <a href={`/api/photos/${s.id}?v=original`} target="_blank" rel="noreferrer">
-          <MediaThumb id={s.id} />
-        </a>
-      )}
-      <div className="p-3 text-sm flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <strong>{who}</strong>
-          {s.status === "accepted" && <span className="font-display text-xl rounded-full bg-alb-gold px-2 leading-tight">{s.points ?? 1} PTS</span>}
+    <div className={`min-w-0 rounded-xl bg-white overflow-hidden shadow-sm flex flex-col ${highlight ? "ring-4 ring-alb-gold" : ""}`}>
+      <div className="flex gap-3 p-3 sm:p-0 sm:flex-col sm:gap-0">
+        <div className="w-28 shrink-0 sm:w-full">
+          {s.media === "video" ? thumb : (
+            <a href={`/api/photos/${s.id}?v=original`} target="_blank" rel="noreferrer" className="block">{thumb}</a>
+          )}
         </div>
-        {s.status === "accepted" && (
-          <ActionForm action={setPointsAction} className="flex gap-1 items-center text-xs">
-            <input type="hidden" name="submissionId" value={s.id} />
-            <PointsSelect points={s.points ?? undefined} className="rounded border border-black/15 px-1 py-0.5 text-xs bg-white" />
-            <button className="underline">Set points</button>
-          </ActionForm>
-        )}
+        <div className="min-w-0 flex-1 text-sm flex flex-col gap-1 sm:px-3 sm:pt-3 break-words">
+        <div className="flex items-center justify-between gap-2">
+          <strong className="truncate">{who}</strong>
+          {s.status === "accepted" && <span className="shrink-0 font-display text-xl rounded-full bg-alb-gold px-2 leading-tight">{s.points ?? 1} PTS</span>}
+        </div>
         <span>{formatSydney(s.takenAtUtc)} Sydney</span>
         <span className="text-xs text-black/50">{s.takenAtUtc ? new Date(s.takenAtUtc).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "no time"}</span>
         <span className="text-xs">{s.metadata?._capture === "in_app_camera" ? "📸 Taken with the game's camera" : `${s.make} ${s.model}`}</span>
         <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /> <LocationSource meta={s.metadata} /></span>
         {s.flags.length > 0 && <span className="text-xs text-alb-red">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
+        </div>
+      </div>
+      <div className="px-3 pb-3 sm:pt-1 text-sm flex flex-col gap-1.5 break-words">
+        {s.status === "accepted" && (
+          <ActionForm action={setPointsAction} className="flex flex-wrap gap-2 items-center">
+            <input type="hidden" name="submissionId" value={s.id} />
+            <PointsSelect points={s.points ?? undefined} className="h-10 sm:h-8 rounded-lg border border-black/15 px-2 text-sm bg-white" />
+            <button className="h-10 sm:h-8 rounded-lg border border-alb-navy/30 px-3 text-sm font-semibold active:scale-95 transition">Set points</button>
+          </ActionForm>
+        )}
         <p className="text-xs text-black/60">AI: {s.reason}</p>
         {s.aiResult && <AiDetails ai={s.aiResult} />}
         {s.metadata && <FileMetadata meta={s.metadata} />}
@@ -59,7 +69,7 @@ function AiDetails({ ai }: { ai: Record<string, unknown> }) {
   const raised = Object.entries(r.flags ?? {}).filter(([, v]) => v).map(([k]) => k.replaceAll("_", " "));
   return (
     <details className="text-xs text-black/60">
-      <summary className="cursor-pointer">AI details</summary>
+      <summary className="cursor-pointer py-1.5">AI details</summary>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2">
         <dt>Counts?</dt><dd>{r.counts ? "yes" : "no"}</dd>
         <dt>AI points</dt><dd>{r.points ?? "—"}</dd>
@@ -81,7 +91,7 @@ function FileMetadata({ meta }: { meta: Record<string, unknown> }) {
     .slice(0, 60);
   return (
     <details className="text-xs text-black/60">
-      <summary className="cursor-pointer">File metadata ({rows.length})</summary>
+      <summary className="cursor-pointer py-1.5">File metadata ({rows.length})</summary>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 break-all">
         {rows.map(([k, v]) => (
           <div key={k} className="contents"><dt className="text-black/40">{k}</dt><dd>{String(v)}</dd></div>

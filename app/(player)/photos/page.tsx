@@ -15,7 +15,7 @@ export default async function MyPhotosPage() {
     .orderBy(desc(schema.submissions.createdAt));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="w-full min-w-0 flex flex-col gap-4">
       <h1 className="font-display text-5xl leading-none">MY SIGHTINGS</h1>
       {rows.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-black/60 flex flex-col items-center gap-3">
@@ -24,7 +24,7 @@ export default async function MyPhotosPage() {
           No sightings yet. Go find some albiceleste!
         </div>
       ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        <ul className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 md:grid-cols-3 gap-4">
           {rows.map(({ s, i, a }) => (
             <VerdictCard key={s.id} id={s.id} outcome={photoOutcome(s, i)} reason={s.reason} takenAtUtc={s.takenAtUtc}
               label={i?.label} device={s.make ? `${s.make} ${s.model}` : null} appeal={a} canAppeal media={s.media} durationS={s.durationS} />

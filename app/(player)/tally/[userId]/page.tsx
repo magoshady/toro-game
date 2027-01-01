@@ -22,11 +22,11 @@ export default async function PlayerPointsPage({ params }: { params: Promise<{ u
   const total = rows.reduce((n, { s }) => n + (s.points ?? 1), 0);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-display text-5xl leading-none">
+      <h1 className="font-display text-4xl sm:text-5xl leading-none break-words">
         {player.username.toUpperCase()} · {total} {total === 1 ? "POINT" : "POINTS"}
       </h1>
       <p className="text-sm text-black/60">{rows.length} {rows.length === 1 ? "sighting" : "sightings"}, most random first.</p>
-      <ul className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <ul className="grid grid-cols-[minmax(0,1fr)] sm:grid-cols-2 md:grid-cols-3 gap-4">
         {rows.map(({ s, i }) => (
           <VerdictCard key={s.id} id={s.id} outcome={s.points === 0 ? { label: "No point", tone: "lose", note: "The admin set this sighting to 0 points." } : { label: "Points!", tone: "win", points: s.points ?? 1 }} reason={s.reason}
             takenAtUtc={s.takenAtUtc} label={i.label} device={s.make ? `${s.make} ${s.model}` : null} media={s.media} durationS={s.durationS} />

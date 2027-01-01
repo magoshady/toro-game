@@ -9,7 +9,7 @@ import { MemberCard } from "@/components/admin/MemberCard";
 import { SightingFields } from "@/components/admin/SightingFields";
 import { overrideAction } from "../actions";
 
-const field = "rounded-lg border border-black/15 px-2 py-1.5 text-sm bg-white w-full";
+const field = "rounded-lg border border-black/15 px-2 h-11 sm:h-9 text-sm bg-white w-full";
 
 export default async function ReviewPage() {
   await requireAdmin();
@@ -18,12 +18,12 @@ export default async function ReviewPage() {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="font-display text-4xl">Review queue</h2>
-        <p className="text-sm text-black/60">Photos the judge couldn&apos;t finish (re-judge them below), plus scored photos flagged for a look (unknown camera, new phone, a thing name the AI made up).</p>
+        <h2 className="font-display text-4xl leading-none">Review queue</h2>
+        <p className="text-sm text-black/60 mt-1">Photos the judge couldn&apos;t finish (re-judge them below), plus scored photos flagged for a look (unknown camera, new phone, a thing name the AI made up).</p>
       </div>
       <RejudgeButton waiting={waiting} />
       {queue.length === 0 && <p className="text-black/50">All clear.</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
         {queue.map(({ s, who }) => {
           const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string; points?: number };
           return (
@@ -34,17 +34,17 @@ export default async function ReviewPage() {
                 <SightingFields label={ai.identity} kind={ai.kind} points={s.points ?? ai.points} />
                 <input name="reason" required placeholder="Reason shown to the player" className={field} />
                 <div className="flex gap-2">
-                  <button name="decision" value="accepted" className="flex-1 rounded-lg bg-alb-gold py-1.5 font-semibold">Accept</button>
-                  <button name="decision" value="rejected" className="flex-1 rounded-lg bg-alb-red text-white py-1.5 font-semibold">Reject</button>
+                  <button name="decision" value="accepted" className="flex-1 rounded-lg bg-alb-gold h-11 sm:h-9 font-semibold active:scale-95 transition">Accept</button>
+                  <button name="decision" value="rejected" className="flex-1 rounded-lg bg-alb-red text-white h-11 sm:h-9 font-semibold active:scale-95 transition">Reject</button>
                 </div>
               </ActionForm>
             </MemberCard>
           );
         })}
       </div>
-      <details className="rounded-xl bg-white p-4">
-        <summary className="font-semibold cursor-pointer">Rejected photos ({rejected.length}) — overturn a wrong call</summary>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 mt-3">
+      <details className="rounded-xl bg-white p-3 sm:p-4">
+        <summary className="font-semibold cursor-pointer py-1">Rejected photos ({rejected.length}) — overturn a wrong call</summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 mt-3">
           {rejected.map(({ s, who }) => (
             <MemberCard key={s.id} s={s} who={who}>
               <ActionForm action={overrideAction} className="flex flex-col gap-2 mt-2">
@@ -52,7 +52,7 @@ export default async function ReviewPage() {
                 <input type="hidden" name="decision" value="accepted" />
                 <SightingFields label={(s.aiResult as { identity?: string } | null)?.identity} kind="person" required />
                 <input name="reason" required placeholder="Reason shown to the player" className={field} />
-                <button className="rounded-lg bg-alb-gold py-1.5 font-semibold">Accept after all</button>
+                <button className="rounded-lg bg-alb-gold h-11 sm:h-9 font-semibold active:scale-95 transition">Accept after all</button>
               </ActionForm>
             </MemberCard>
           ))}

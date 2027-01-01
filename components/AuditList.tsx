@@ -18,16 +18,16 @@ export async function AuditList() {
   return (
     <ul className="flex flex-col gap-2">
       {rows.map(({ a, who }) => (
-        <li key={a.id} className="rounded-xl bg-white p-3 text-sm shadow-sm">
-          <div className="flex justify-between gap-2">
+        <li key={a.id} className="min-w-0 rounded-xl bg-white p-3 text-sm shadow-sm break-words">
+          <div className="flex flex-wrap justify-between gap-x-2">
             <strong>{labels[a.action] ?? a.action}</strong>
-            <span className="text-black/50">{formatSydney(a.createdAt)} · {who}</span>
+            <span className="text-black/50 text-xs sm:text-sm">{formatSydney(a.createdAt)} · {who}</span>
           </div>
           <div className="text-black/60">{a.target}</div>
           {a.note && <div className="italic">“{a.note}”</div>}
           <details className="text-xs text-black/50">
-            <summary>details</summary>
-            <pre className="whitespace-pre-wrap">{JSON.stringify({ before: a.before, after: a.after }, null, 1)}</pre>
+            <summary className="py-1.5 cursor-pointer">details</summary>
+            <pre className="whitespace-pre-wrap break-all">{JSON.stringify({ before: a.before, after: a.after }, null, 1)}</pre>
           </details>
         </li>
       ))}

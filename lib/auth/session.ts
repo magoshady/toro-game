@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getIronSession } from "iron-session";
@@ -18,7 +19,8 @@ export async function getSession() {
   });
 }
 
-export async function currentUser(): Promise<SessionUser | null> {
+/** The signed-in player. Cached for the request, so the layout and the page share one database lookup. */
+export const currentUser = cache(async function currentUser(): Promise<SessionUser | null> {
   await ensureDb();
   const session = await getSession();
   if (!session.userId) return null;
@@ -27,7 +29,7 @@ export async function currentUser(): Promise<SessionUser | null> {
     .from(schema.users)
     .where(eq(schema.users.id, session.userId));
   return user ?? null;
-}
+});
 
 export async function requireUser(): Promise<SessionUser> {
   const user = await currentUser();

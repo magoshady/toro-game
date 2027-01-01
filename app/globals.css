@@ -10,14 +10,33 @@
   --font-display: var(--font-display-face);
 }
 
+/* Navy behind everything: the area under the Home Screen bar, overscroll and any gap iOS leaves at the
+   bottom of a saved app all match the header and tab bar instead of flashing white. */
+html {
+  background-color: var(--color-alb-navy);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   color: var(--color-alb-navy);
   font-family: var(--font-body), system-ui, sans-serif;
-  /* Faint albiceleste stripes, like the shirt seen from very close. */
+  min-height: 100dvh;
+  overflow-x: clip;
+  /* Faint albiceleste stripes, like the shirt seen from very close. (No fixed attachment: it repaints on
+     every scroll frame on phones.) */
   background:
     linear-gradient(180deg, rgb(247 251 255 / 0.55), rgb(247 251 255 / 0.9) 420px),
     repeating-linear-gradient(90deg, #e3eff9 0 56px, #f7fbff 56px 112px);
-  background-attachment: fixed;
+  background-color: var(--color-alb-white);
+}
+
+/* Taps respond at once (no double-tap-zoom wait). */
+a, button, summary, label, select, input, textarea { touch-action: manipulation; }
+
+/* iOS zooms into any field under 16px when it is tapped, and the page stays zoomed. */
+@media (max-width: 639px) {
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea { font-size: 16px; }
 }
 
 /* Thin celeste/white band under the header, a nod to the kit. */

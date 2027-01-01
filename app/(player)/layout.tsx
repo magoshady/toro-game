@@ -8,7 +8,7 @@ export default async function PlayerLayout({ children }: { children: React.React
   return (
     <>
       <AppHeader user={user} alerts={alerts} />
-      <main className="mx-auto w-full max-w-5xl px-4 py-6 pb-28 sm:pb-6 flex-1">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:py-6 flex-1">{children}</main>
     </>
   );
 }

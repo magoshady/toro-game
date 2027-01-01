@@ -3,7 +3,7 @@ import { LoginForm } from "./LoginForm";
 
 export default function LoginPage() {
   return (
-    <main className="flex-1 bg-alb-navy text-white flex flex-col">
+    <main className="flex-1 bg-alb-navy text-white flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="alb-stripes h-2" aria-hidden />
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-sm flex flex-col items-center gap-6">
