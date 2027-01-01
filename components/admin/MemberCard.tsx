@@ -5,6 +5,7 @@ import type { Submission } from "@/lib/db/schema";
 import { ActionForm } from "./ActionForm";
 import { PointsSelect } from "./SightingFields";
 import { setPointsAction } from "@/app/admin/actions";
+import { describeFlag, isTamperFlag, legacyFlags, type Checks } from "@/lib/game/tamper";
 
 /**
  * One photo in the admin screens. On a phone it is a row (small thumbnail beside the facts, actions full
@@ -34,7 +35,7 @@ export function MemberCard({ s, who, highlight, outscored, children }: { s: Subm
         {s.takenAtUtc && <span className="text-xs text-black/50">{new Date(s.takenAtUtc).toISOString().replace("T", " ").slice(0, 19)} UTC</span>}
         <span className="text-xs">{s.metadata?._capture === "in_app_camera" ? "📸 Taken with the game's camera" : ([s.make, s.model].filter(Boolean).join(" ") || "unknown camera")}</span>
         <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /> <LocationSource meta={s.metadata} /></span>
-        {s.flags.length > 0 && <span className="text-xs text-alb-red">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
+        <Flags s={s} />
         </div>
       </div>
       <div className="px-3 pb-3 sm:pt-1 text-sm flex flex-col gap-1.5 break-words">
@@ -51,6 +52,27 @@ export function MemberCard({ s, who, highlight, outscored, children }: { s: Subm
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * The photo's flags in plain words. Signs of edited data (red) are what hold a camera-roll photo for your check.
+ * Photos sent before the checks existed show what can still be read from their saved data (grey, never held).
+ */
+function Flags({ s }: { s: Submission }) {
+  const checks = s.metadata?._checks as Partial<Checks> | undefined;
+  const flags = s.flags ?? [];
+  const legacy = checks ? null : legacyFlags(s);
+  if (flags.length === 0 && !legacy?.flags.length) return null;
+  return (
+    <ul className="text-xs flex flex-col gap-0.5">
+      {flags.map((f) => (
+        <li key={f} className={isTamperFlag(f) || f === "held_for_review" ? "text-alb-red font-semibold" : "text-alb-red"}>⚑ {describeFlag(f, checks)}</li>
+      ))}
+      {legacy?.flags.filter((f) => !flags.includes(f)).map((f) => (
+        <li key={f} className="text-black/50" title="Sent before these checks, so shown only">⚑ {describeFlag(f, legacy.checks)} (older photo, shown only)</li>
+      ))}
+    </ul>
   );
 }
 

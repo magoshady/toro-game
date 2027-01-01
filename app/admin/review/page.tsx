@@ -14,12 +14,13 @@ const field = "rounded-lg border border-black/15 px-2 h-11 sm:h-9 text-sm bg-whi
 export default async function ReviewPage() {
   await requireAdmin();
   const [queue, rejected, groups] = await Promise.all([loadReviewQueue(), loadRejected(), loadGroups()]);
-  const waiting = queue.filter(({ s }) => s.status === "pending").length + groups.contested.filter((g) => g.identity.status === "pending").length;
+  const held = (s: { flags: string[] }) => s.flags.includes("held_for_review");
+  const waiting = queue.filter(({ s }) => s.status === "pending" && !held(s)).length + groups.contested.filter((g) => g.identity.status === "pending").length;
   return (
     <section className="flex flex-col gap-4">
       <div>
         <h2 className="font-display text-4xl leading-none">Review queue</h2>
-        <p className="text-sm text-black/60 mt-1">Photos the judge couldn&apos;t finish (re-judge them below), plus scored photos flagged for a look (unknown camera, new phone, a thing name the AI made up).</p>
+        <p className="text-sm text-black/60 mt-1">Camera-roll photos the judge accepted but that show signs of edited data (held until you accept them), photos the judge couldn&apos;t finish (re-judge them below), plus scored photos flagged for a look (unknown camera, new phone, a thing name the AI made up).</p>
       </div>
       <RejudgeButton waiting={waiting} />
       {queue.length === 0 && <p className="text-black/50">All clear.</p>}
@@ -28,7 +29,7 @@ export default async function ReviewPage() {
           const ai = (s.aiResult ?? {}) as { identity?: string; kind?: string; points?: number };
           return (
             <MemberCard key={s.id} s={s} who={who}>
-              <span className="text-xs font-semibold">{s.status === "pending" ? "Waiting for your call" : "Accepted, but flagged"}</span>
+              <span className="text-xs font-semibold">{s.status === "pending" ? (held(s) ? "Held: check before it scores" : "Waiting for your call") : "Accepted, but flagged"}</span>
               <ActionForm action={overrideAction} className="flex flex-col gap-2 mt-2">
                 <input type="hidden" name="submissionId" value={s.id} />
                 <SightingFields label={ai.identity} kind={ai.kind} points={s.points ?? ai.points} />

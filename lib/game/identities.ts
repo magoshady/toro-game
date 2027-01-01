@@ -1,14 +1,30 @@
 import type { IdentityKind } from "@/lib/db/schema";
 
-export type Candidate = { submissionId: number; userId: number; takenAtUtc: Date };
+/**
+ * takenAtUtc is the time used for ranking (a camera-roll photo's date can claim at most a 3-hour head start over when it was sent).
+ * trusted: taken with the game's camera button, so its time comes from the phone just now. checked: sent since the tamper checks.
+ */
+export type Candidate = { submissionId: number; userId: number; takenAtUtc: Date; trusted?: boolean; checked?: boolean };
 
-/** Earliest photo by UTC wins; an exact tie between different players is left to the admin. */
-export function suggestWinner(cands: Candidate[]): { winner: Candidate | null; tie: boolean } {
+/** How close a game-camera shot has to be to an earlier camera-roll photo for the admin to decide who was first. */
+export const TRUST_CLASH_MINUTES = 15;
+
+/**
+ * Earliest photo by UTC wins; an exact tie between different players is left to the admin.
+ * Also left to the admin (clash): the earliest is a camera-roll photo (its date is only its own word) and another player
+ * has a game-camera shot (time known) of the same thing within 15 minutes after it. Legacy photos never clash.
+ */
+export function suggestWinner(cands: Candidate[]): { winner: Candidate | null; tie: boolean; clash?: boolean } {
   if (cands.length === 0) return { winner: null, tie: false };
   const sorted = [...cands].sort((a, b) => a.takenAtUtc.getTime() - b.takenAtUtc.getTime() || a.submissionId - b.submissionId);
   const [first, second] = sorted;
   if (second && first.takenAtUtc.getTime() === second.takenAtUtc.getTime() && first.userId !== second.userId) {
     return { winner: null, tie: true };
+  }
+  if (first.checked && !first.trusted) {
+    const rival = sorted.find((c) => c.trusted && c.userId !== first.userId
+      && c.takenAtUtc.getTime() - first.takenAtUtc.getTime() <= TRUST_CLASH_MINUTES * 60_000);
+    if (rival) return { winner: null, tie: false, clash: true };
   }
   return { winner: first, tie: false };
 }

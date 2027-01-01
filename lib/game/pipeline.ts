@@ -1,4 +1,4 @@
-import { and, asc, between, eq, inArray, ne, isNotNull, sql } from "drizzle-orm";
+import { and, asc, between, eq, ne, isNotNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db";
 import { readMetadata, evaluateMetadata, inAppCameraMeta, NO_CAMERA_REASON } from "@/lib/judge/metadata";
 import { sha256, dHash, hamming, isInformativeHash, SAME_IMAGE_MAX_DISTANCE } from "@/lib/judge/hash";
@@ -8,6 +8,7 @@ import { probeVideo, evaluateVideoMetadata, extractFrames } from "@/lib/judge/vi
 import { identityStatusAfterAdd, sameSpot, suggestWinner, SAME_SPOT_MINUTES } from "./identities";
 import { clampPoints } from "./points";
 import { chooseLocation, type DeviceFix } from "./device-location";
+import { collectChecks, shouldHold, HELD_FLAG, HELD_REASON, LOOKALIKE_MAX_DISTANCE, type Checks, type DupHit, type TamperFlag } from "./tamper";
 export { clampPoints };
 
 export type PipelineDeps = {
@@ -28,6 +29,10 @@ export type PipelineInput = {
   deviceFix?: DeviceFix | null;
   /** Taken with the game's camera button just now (when, per the phone). Such shots carry no camera metadata at all. */
   inAppCamera?: { capturedAt: Date } | null;
+  /** When the server got it. "First photo wins" never lets a camera-roll date claim more than 3 h before this. Without it (scripts, tests) the time checks are skipped. */
+  receivedAt?: Date;
+  /** The sending browser's user agent, to compare with the camera named in the file. */
+  userAgent?: string | null;
 };
 export type PipelineResult = {
   id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number;
@@ -35,6 +40,8 @@ export type PipelineResult = {
   alreadyScored?: boolean;
   /** Accepted, but with no location (file had none and the phone gave none). */
   noLocation?: boolean;
+  /** The AI accepted it, but it carries a sign of edited data, so it waits for the admin before it scores. */
+  held?: boolean;
 };
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -64,17 +71,28 @@ export async function refreshIdentity(tx: Tx, identityId: number, aiAmbiguous = 
   const [ident] = await tx.select().from(schema.identities).where(eq(schema.identities.id, identityId));
   if (!ident) return;
   const members = await tx
-    .select({ submissionId: schema.submissions.id, userId: schema.submissions.userId, takenAtUtc: schema.submissions.takenAtUtc })
+    .select({
+      submissionId: schema.submissions.id, userId: schema.submissions.userId, takenAtUtc: schema.submissions.takenAtUtc,
+      rankAt: sql<string | null>`${schema.submissions.metadata}->'_checks'->>'rankAt'`,
+      capture: sql<string | null>`${schema.submissions.metadata}->>'_capture'`,
+    })
     .from(schema.submissions)
     .where(and(eq(schema.submissions.identityId, identityId), ne(schema.submissions.status, "rejected")));
-  const cands = members.filter((m) => m.takenAtUtc).map((m) => ({ ...m, takenAtUtc: m.takenAtUtc! }));
+  const cands = members.filter((m) => m.takenAtUtc).map((m) => {
+    // Photos sent since the tamper checks rank by their checked time; older ones by their own date, as before.
+    const rank = m.rankAt ? new Date(m.rankAt) : null;
+    const ok = rank != null && !Number.isNaN(rank.getTime());
+    return { submissionId: m.submissionId, userId: m.userId, takenAtUtc: rank && ok ? rank : new Date(m.takenAtUtc!), trusted: m.capture === "in_app_camera", checked: ok };
+  });
   const players = new Set(cands.map((c) => c.userId)).size;
-  const status = identityStatusAfterAdd(ident.kind, players, aiAmbiguous);
-  const { winner } = suggestWinner(cands);
+  const { winner, tie, clash } = suggestWinner(cands);
+  // An exact tie, or a camera-roll photo just ahead of another player's game-camera shot: the admin picks who was first.
+  const status = tie || clash ? "pending" : identityStatusAfterAdd(ident.kind, players, aiAmbiguous);
   await tx
     .update(schema.identities)
     .set({ status, winnerSubmissionId: winner?.submissionId ?? null, decidedBy: null, decidedAt: null, decisionNote: null })
     .where(eq(schema.identities.id, identityId));
+  return status;
 }
 
 /** A group of the same kind with a photo taken within 100 m and 15 minutes of this one (several players snapping the same thing or person). */
@@ -188,8 +206,16 @@ export function decide(outcome: JudgeOutcome<JudgeResult>, labels: string[], met
   };
 }
 
-async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[]) {
-  const d = decide(outcome, labels, metaFlags);
+async function settle(
+  insert: ReturnType<typeof makeInsert>, common: Omit<Row, "status" | "reason">, metaFlags: string[], outcome: JudgeOutcome<JudgeResult>, labels: string[],
+  tamper: { flags: TamperFlag[]; hold: boolean },
+): Promise<PipelineResult> {
+  const d = decide(outcome, labels, [...metaFlags, ...tamper.flags]);
+  if (d.status === "accepted" && tamper.hold) {
+    // Keeps the AI's verdict and points for the admin; no group until they accept it, so it scores nothing yet.
+    const r = await insert({ ...common, status: "pending", reason: HELD_REASON, aiResult: d.aiResult, flags: [...d.flags, HELD_FLAG], points: d.points ?? null });
+    return r.id == null ? r : { id: r.id, status: r.status, reason: r.reason, held: true };
+  }
   let alreadyScored = false;
   const result = await insert(
     { ...common, status: d.status, reason: d.reason, aiResult: d.aiResult, flags: d.flags, points: d.points ?? null },
@@ -204,6 +230,11 @@ async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "
 }
 
 export { existingLabels };
+
+/** What's kept in metadata._checks: the checks, plus the phone's location when it was sent (the location note drops it when the photo had its own GPS). */
+function checksNote(c: Checks, fix: DeviceFix | null | undefined): Record<string, unknown> {
+  return { ...c, ...(fix ? { phoneFix: fix } : {}) };
+}
 
 export async function processSubmission(input: PipelineInput, deps: PipelineDeps): Promise<PipelineResult> {
   if (input.media === "video") return processVideo(input, deps);
@@ -226,29 +257,46 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
     meta = inAppCameraMeta(input.inAppCamera!.capturedAt);
     metadata._capture = "in_app_camera";
   }
-  if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata });
-
   const jpeg = await originalToJpeg(original);
-  if (!jpeg) return insert({ status: "rejected", reason: "Couldn't read this photo file. Upload the original from your camera roll.", metadata });
-  const hashHex = await dHash(jpeg);
+  const hashHex = jpeg ? await dHash(jpeg).catch(() => null) : null;
+  // Rejected photos keep their image hash too, so the same picture sent again with edited data is spotted.
+  if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata, dhash: hashHex });
+  if (!jpeg || !hashHex) return insert({ status: "rejected", reason: "Couldn't read this photo file. Upload the original from your camera roll.", metadata });
 
   const others = await db
-    .select({ dhash: schema.submissions.dhash, userId: schema.submissions.userId })
+    .select({ id: schema.submissions.id, dhash: schema.submissions.dhash, userId: schema.submissions.userId, status: schema.submissions.status })
     .from(schema.submissions)
-    .where(and(isNotNull(schema.submissions.dhash), inArray(schema.submissions.status, ["accepted", "pending"]), eq(schema.submissions.media, "photo")));
-  const same = !isInformativeHash(hashHex) ? undefined : others.find((o) => isInformativeHash(o.dhash!) && hamming(o.dhash!, hashHex) <= SAME_IMAGE_MAX_DISTANCE);
+    .where(and(isNotNull(schema.submissions.dhash), eq(schema.submissions.media, "photo")));
+  const informative = isInformativeHash(hashHex);
+  const near = !informative ? [] : others
+    .filter((o) => isInformativeHash(o.dhash!))
+    .map((o) => ({ ...o, d: hamming(o.dhash!, hashHex) }))
+    .filter((o) => o.d <= LOOKALIKE_MAX_DISTANCE)
+    .sort((a, b) => a.d - b.d);
+  const same = near.find((o) => o.status !== "rejected" && o.d <= SAME_IMAGE_MAX_DISTANCE);
   if (same) return { id: null, status: "rejected", reason: `Same image as one already submitted by ${await usernameOf(db, same.userId)}.` };
+  const sameAsRejected = near.find((o) => o.status === "rejected" && o.d <= SAME_IMAGE_MAX_DISTANCE);
+  const lookalike = near.find((o) => o.status !== "rejected");
+  const dupRow = sameAsRejected ?? lookalike;
+  const dup: DupHit | null = dupRow
+    ? { flag: sameAsRejected ? "same_image_as_rejected" : "looks_like_another_photo", id: dupRow.id, who: await usernameOf(db, dupRow.userId), rejected: dupRow.status === "rejected" }
+    : null;
 
   const labels = await existingLabels(db);
   const outcome = await deps.judge(jpeg, labels);
   const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, jpeg) : base.previewUrl;
 
   const loc = chooseLocation(meta, meta.takenAtUtc, input.deviceFix);
+  const checks = collectChecks({
+    tags, make: meta.make, file: { lat: meta.lat, lng: meta.lng }, takenAtUtc: meta.takenAtUtc, fix: input.deviceFix,
+    receivedAt: input.receivedAt ?? null, trusted: liveShot, userAgent: input.userAgent, dup,
+  });
+  const fullMeta = { ...metadata, _location: loc.note, _checks: checksNote(checks, input.deviceFix) };
   const common = {
     previewUrl, dhash: hashHex, takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
-    lat: loc.lat, lng: loc.lng, metadata: { ...metadata, _location: loc.note }, flags: meta.flags as string[],
+    lat: loc.lat, lng: loc.lng, metadata: fullMeta, flags: meta.flags as string[],
   };
-  return settle(insert, common, meta.flags, outcome, labels);
+  return settle(insert, common, meta.flags, outcome, labels, { flags: checks.flags, hold: shouldHold(checks.flags, fullMeta) });
 }
 
 const VIDEO_UNREADABLE = "Couldn't read this video. Upload the original from your camera roll.";
@@ -283,10 +331,15 @@ async function processVideo(input: PipelineInput, deps: PipelineDeps): Promise<P
   const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, thumb) : base.previewUrl;
 
   const loc = chooseLocation(meta, meta.takenAtUtc, input.deviceFix);
+  const checks = collectChecks({
+    tags: null, make: meta.make, file: { lat: meta.lat, lng: meta.lng }, takenAtUtc: meta.takenAtUtc, fix: input.deviceFix,
+    receivedAt: input.receivedAt ?? null, trusted: false, userAgent: input.userAgent,
+  });
+  const fullMeta = { ...metadata, _location: loc.note, _checks: checksNote(checks, input.deviceFix) };
   const common = {
     media: "video" as const, durationS: probe.durationS, previewUrl, dhash: await dHash(thumb),
     takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
-    lat: loc.lat, lng: loc.lng, metadata: { ...metadata, _location: loc.note }, flags: meta.flags as string[],
+    lat: loc.lat, lng: loc.lng, metadata: fullMeta, flags: meta.flags as string[],
   };
-  return settle(insert, common, meta.flags, outcome as JudgeOutcome<JudgeResult>, labels);
+  return settle(insert, common, meta.flags, outcome as JudgeOutcome<JudgeResult>, labels, { flags: checks.flags, hold: shouldHold(checks.flags, fullMeta) });
 }

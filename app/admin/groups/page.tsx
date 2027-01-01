@@ -16,7 +16,7 @@ export default async function GroupsPage() {
       <div>
         <h2 className="font-display text-4xl leading-none">Same-thing groups</h2>
         <p className="text-sm text-black/60 mt-1">
-          Things (murals, signs, shops…) snapped in more than one photo, or waiting for your call. The earliest photo by UTC is preselected. Change any score with the points picker on a photo.
+          Things (murals, signs, shops…) snapped in more than one photo, or waiting for your call. The earliest photo by UTC is preselected (a camera-roll photo&apos;s date counts for at most 3 hours before it was sent). When a camera-roll photo is just ahead of another player&apos;s game-camera shot, the group waits for your call. Change any score with the points picker on a photo.
         </p>
       </div>
       {contested.length === 0 && <p className="text-black/50">Nothing to settle right now.</p>}

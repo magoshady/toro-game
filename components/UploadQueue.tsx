@@ -15,6 +15,8 @@ type Item = {
   points?: number;
   alreadyScored?: boolean;
   noLocation?: boolean;
+  /** Waiting for the admin's check before it scores. */
+  held?: boolean;
 };
 
 /** camera: taken with the game's own camera button. */
@@ -123,7 +125,7 @@ export function UploadQueue({ userId }: { userId: number }) {
       });
       const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
-      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points, alreadyScored: body.alreadyScored, noLocation: body.noLocation });
+      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points, alreadyScored: body.alreadyScored, noLocation: body.noLocation, held: body.held });
     } catch (e) {
       patch(key, { stage: "error", reason: (e as Error).message });
     }
@@ -153,7 +155,7 @@ export function UploadQueue({ userId }: { userId: number }) {
   function retry(key: string) {
     const job = fileStore.current.get(key);
     if (!job) return;
-    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined, noLocation: undefined });
+    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined, noLocation: undefined, held: undefined });
     queue.current.push(job);
     void drain();
   }
@@ -197,6 +199,8 @@ function QueueRow({ item, onRetry }: { item: Item; onRetry: () => void }) {
         ? ["ALREADY SCORED", "bg-black/10 text-black"]
         : item.status === "accepted"
         ? [`+${item.points ?? 1} ${item.points === 1 || item.points == null ? "POINT" : "POINTS"}!`, "bg-alb-gold text-alb-navy alb-pop"]
+        : item.status === "pending" && item.held
+          ? ["ADMIN CHECK", "bg-amber-300 text-alb-navy"]
         : item.status === "pending"
           ? ["JUDGE BUSY — WILL RETRY", "bg-amber-300 text-alb-navy"]
           : ["NO POINT", "bg-alb-red text-white"]

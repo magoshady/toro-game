@@ -21,6 +21,7 @@ function captureTime(v: unknown): Date {
 }
 
 export async function POST(request: Request) {
+  const receivedAt = new Date();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
   const { originalUrl, ticket, deviceFix, inAppCamera, capturedAt } = (await request.json()) as {
@@ -35,7 +36,8 @@ export async function POST(request: Request) {
   const media = VIDEO_EXT.test(new URL(originalUrl).pathname) ? "video" : "photo";
   try {
     const result = await processSubmission(
-      { userId: user.id, originalUrl, media, deviceFix: parseDeviceFix(deviceFix), inAppCamera: inAppCamera === true ? { capturedAt: captureTime(capturedAt) } : null },
+      { userId: user.id, originalUrl, media, deviceFix: parseDeviceFix(deviceFix), inAppCamera: inAppCamera === true ? { capturedAt: captureTime(capturedAt) } : null,
+        receivedAt, userAgent: request.headers.get("user-agent") },
       {
         db: getDb(),
         fetchBlob,
