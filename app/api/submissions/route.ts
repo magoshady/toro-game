@@ -7,6 +7,7 @@ import { processSubmission } from "@/lib/game/pipeline";
 import { judgePhoto, judgeVideo } from "@/lib/judge/ai";
 import { fetchBlob, blobBelongsTo, presignedGet, blobSize } from "@/lib/blob";
 import { getDb } from "@/lib/db";
+import { parseDeviceFix } from "@/lib/game/device-location";
 
 export const maxDuration = 300;
 
@@ -15,7 +16,7 @@ const VIDEO_EXT = /\.(mov|mp4|m4v|3gp)$/i;
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
-  const { originalUrl, ticket } = (await request.json()) as { originalUrl?: string; ticket?: string };
+  const { originalUrl, ticket, deviceFix } = (await request.json()) as { originalUrl?: string; ticket?: string; deviceFix?: unknown };
   if (!ticket || !(await verifyTicket(ticket, user.id, new Date()))) {
     return NextResponse.json({ error: "Game closed" }, { status: 403 });
   }
@@ -25,7 +26,7 @@ export async function POST(request: Request) {
   const media = VIDEO_EXT.test(new URL(originalUrl).pathname) ? "video" : "photo";
   try {
     const result = await processSubmission(
-      { userId: user.id, originalUrl, media },
+      { userId: user.id, originalUrl, media, deviceFix: parseDeviceFix(deviceFix) },
       {
         db: getDb(),
         fetchBlob,

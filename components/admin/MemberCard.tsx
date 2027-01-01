@@ -31,7 +31,7 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
         <span>{formatSydney(s.takenAtUtc)} Sydney</span>
         <span className="text-xs text-black/50">{s.takenAtUtc ? new Date(s.takenAtUtc).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "no time"}</span>
         <span className="text-xs">{s.make} {s.model}</span>
-        <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /></span>
+        <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /> <LocationSource meta={s.metadata} /></span>
         {s.flags.length > 0 && <span className="text-xs text-alb-red">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
         <p className="text-xs text-black/60">AI: {s.reason}</p>
         {s.aiResult && <AiDetails ai={s.aiResult} />}
@@ -40,6 +40,18 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
       </div>
     </div>
   );
+}
+
+/** Where the location came from: the photo's own GPS, or the phone's location when it was sent. */
+function LocationSource({ meta }: { meta: Record<string, unknown> | null }) {
+  const loc = meta?._location as { source?: string | null; device?: { accuracyM?: number } | string; ignored?: string } | undefined;
+  if (!loc) return null;
+  const acc = typeof loc.device === "object" && loc.device?.accuracyM != null ? ` ±${loc.device.accuracyM} m` : "";
+  if (loc.source === "file") return <span className="text-black/40">(from photo)</span>;
+  if (loc.source === "device") return <span className="text-black/40">(phone location when sent{acc})</span>;
+  if (loc.ignored) return <span className="text-black/40">(phone location not used: {loc.ignored})</span>;
+  if (loc.device === "none") return <span className="text-black/40">(phone gave no location)</span>;
+  return null;
 }
 
 function AiDetails({ ai }: { ai: Record<string, unknown> }) {

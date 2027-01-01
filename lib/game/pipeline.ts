@@ -7,6 +7,7 @@ import type { JudgeOutcome, JudgeResult, VideoJudgeResult } from "@/lib/judge/ai
 import { probeVideo, evaluateVideoMetadata, extractFrames } from "@/lib/judge/video";
 import { identityStatusAfterAdd, sameSpot, suggestWinner, SAME_SPOT_MINUTES } from "./identities";
 import { clampPoints } from "./points";
+import { chooseLocation, type DeviceFix } from "./device-location";
 export { clampPoints };
 
 export type PipelineDeps = {
@@ -21,11 +22,17 @@ export type PipelineDeps = {
   judgeVideo?: (frames: Buffer[], existingLabels: string[]) => Promise<JudgeOutcome<VideoJudgeResult>>;
 };
 
-export type PipelineInput = { userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video" };
+export type PipelineInput = {
+  userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video";
+  /** Where the phone was when the player sent it. Used only when the file has no GPS of its own (camera shots taken through the browser never do). */
+  deviceFix?: DeviceFix | null;
+};
 export type PipelineResult = {
   id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number;
   /** Accepted, but the same thing was already scored with an earlier photo. */
   alreadyScored?: boolean;
+  /** Accepted, but with no location (file had none and the phone gave none). */
+  noLocation?: boolean;
 };
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -190,7 +197,8 @@ async function settle(insert: ReturnType<typeof makeInsert>, common: Omit<Row, "
       alreadyScored = g?.winner !== id;
     } : undefined,
   );
-  return alreadyScored && result.id != null ? { ...result, alreadyScored: true } : result;
+  const out = alreadyScored && result.id != null ? { ...result, alreadyScored: true } : result;
+  return out.status === "accepted" && (common.lat == null || common.lng == null) ? { ...out, noLocation: true } : out;
 }
 
 export { existingLabels };
@@ -227,9 +235,10 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const outcome = await deps.judge(jpeg, labels);
   const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, jpeg) : base.previewUrl;
 
+  const loc = chooseLocation(meta, meta.takenAtUtc, input.deviceFix);
   const common = {
     previewUrl, dhash: hashHex, takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
-    lat: meta.lat, lng: meta.lng, metadata, flags: meta.flags as string[],
+    lat: loc.lat, lng: loc.lng, metadata: { ...metadata, _location: loc.note }, flags: meta.flags as string[],
   };
   return settle(insert, common, meta.flags, outcome, labels);
 }
@@ -265,10 +274,11 @@ async function processVideo(input: PipelineInput, deps: PipelineDeps): Promise<P
   const thumb = frames[best];
   const previewUrl = deps.storePreview ? await deps.storePreview(input.userId, thumb) : base.previewUrl;
 
+  const loc = chooseLocation(meta, meta.takenAtUtc, input.deviceFix);
   const common = {
     media: "video" as const, durationS: probe.durationS, previewUrl, dhash: await dHash(thumb),
     takenAtLocal: meta.takenAtLocal, takenAtUtc: meta.takenAtUtc, make: meta.make, model: meta.model,
-    lat: meta.lat, lng: meta.lng, metadata, flags: meta.flags as string[],
+    lat: loc.lat, lng: loc.lng, metadata: { ...metadata, _location: loc.note }, flags: meta.flags as string[],
   };
   return settle(insert, common, meta.flags, outcome as JudgeOutcome<JudgeResult>, labels);
 }

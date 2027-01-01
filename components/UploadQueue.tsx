@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadPresigned } from "@vercel/blob/client";
 
 type Item = {
@@ -14,7 +14,29 @@ type Item = {
   reason?: string;
   points?: number;
   alreadyScored?: boolean;
+  noLocation?: boolean;
 };
+
+type Fix = { lat: number; lng: number; accuracyM: number; at: string };
+type LocState = "unknown" | "ok" | "denied" | "unavailable";
+
+/** Asks the phone where it is. Photos taken with the camera from a web page carry no GPS, so this is how they get a location. */
+function getFix(): Promise<{ fix: Fix | null; state: LocState }> {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve({ fix: null, state: "unavailable" });
+  // The browser's own timeout doesn't run while the permission question is on screen, so don't wait forever.
+  const giveUp = new Promise<{ fix: Fix | null; state: LocState }>((resolve) => setTimeout(() => resolve({ fix: null, state: "unavailable" }), 30_000));
+  const ask = new Promise<{ fix: Fix | null; state: LocState }>((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({
+        fix: { lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy, at: new Date(p.timestamp || Date.now()).toISOString() },
+        state: "ok",
+      }),
+      (err) => resolve({ fix: null, state: err.code === err.PERMISSION_DENIED ? "denied" : "unavailable" }),
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  });
+  return Promise.race([ask, giveUp]);
+}
 
 const safe = (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-60);
 const MAX_VIDEO_MB = 500;
@@ -31,6 +53,15 @@ export function UploadQueue({ userId }: { userId: number }) {
   const busy = useRef(false);
   const queue = useRef<{ key: string; file: File }[]>([]);
   const fileStore = useRef(new Map<string, File>());
+  const fixes = useRef(new Map<string, Promise<{ fix: Fix | null; state: LocState }>>());
+  const [locState, setLocState] = useState<LocState>("unknown");
+
+  useEffect(() => {
+    // If location is already allowed, nothing to say; if it's blocked, say so before they start.
+    navigator.permissions?.query({ name: "geolocation" as PermissionName })
+      .then((p) => { if (p.state === "denied") setLocState("denied"); else if (p.state === "granted") setLocState("ok"); })
+      .catch(() => {});
+  }, []);
 
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -57,14 +88,16 @@ export function UploadQueue({ userId }: { userId: number }) {
       });
 
       patch(key, { stage: "checking" });
+      const loc = await (fixes.current.get(key) ?? getFix());
+      setLocState(loc.state);
       const res = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ originalUrl: original.url, ticket }),
+        body: JSON.stringify({ originalUrl: original.url, ticket, deviceFix: loc.fix }),
       });
       const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
-      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points, alreadyScored: body.alreadyScored });
+      patch(key, { stage: "done", status: body.status, reason: body.reason, points: body.points, alreadyScored: body.alreadyScored, noLocation: body.noLocation });
     } catch (e) {
       patch(key, { stage: "error", reason: (e as Error).message });
     }
@@ -83,6 +116,9 @@ export function UploadQueue({ userId }: { userId: number }) {
   function onFiles(files: FileList | null) {
     if (!files?.length) return;
     const added = Array.from(files).map((file) => ({ key: `${Date.now()}-${Math.random()}`, file }));
+    // One location reading per batch, taken now (right after the shot), while uploads run.
+    const fix = getFix();
+    added.forEach(({ key }) => fixes.current.set(key, fix));
     setItems((xs) => [...added.map(({ key, file }) => ({ key, name: file.name, stage: "queued" as const })), ...xs]);
     added.forEach(({ key, file }) => fileStore.current.set(key, file));
     queue.current.push(...added);
@@ -92,7 +128,7 @@ export function UploadQueue({ userId }: { userId: number }) {
   function retry(key: string) {
     const file = fileStore.current.get(key);
     if (!file) return;
-    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined });
+    patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined, noLocation: undefined });
     queue.current.push({ key, file });
     void drain();
   }
@@ -103,7 +139,13 @@ export function UploadQueue({ userId }: { userId: number }) {
         <input type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple className="hidden" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
         <span className="font-display text-4xl block">SEND A SIGHTING</span>
         <span className="text-sm text-black/60">Tap to choose photos or videos (originals from your camera roll, videos up to 90 s). You can pick several.</span>
+        <span className="mt-2 block text-xs text-black/50">📍 Allow location when asked, so photos you take here keep where they were taken.</span>
       </label>
+      {locState === "denied" && (
+        <p className="rounded-xl bg-amber-100 p-3 text-sm text-alb-navy">
+          📍 Location is blocked for this site, so photos taken with the camera here will have no location. On iPhone: Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using the App. On Android: tap the icon next to the address bar → Permissions → Location → Allow. Then reload.
+        </p>
+      )}
       <ul className="flex flex-col gap-3">
         {items.map((it) => <QueueRow key={it.key} item={it} onRetry={() => retry(it.key)} />)}
       </ul>
@@ -139,6 +181,7 @@ function QueueRow({ item, onRetry }: { item: Item; onRetry: () => void }) {
       <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold truncate">{item.name}</div>
         {item.reason && <p className="text-sm text-black/70">{item.reason}</p>}
+        {item.noLocation && <p className="text-xs text-black/50">📍 No location saved for this one.</p>}
       </div>
       <div className="flex flex-col items-end gap-1.5">
         <span className={`font-display text-lg px-3 py-1 rounded-full whitespace-nowrap ${chip[1]}`}>{chip[0]}</span>
