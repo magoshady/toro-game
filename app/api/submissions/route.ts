@@ -13,10 +13,19 @@ export const maxDuration = 300;
 
 const VIDEO_EXT = /\.(mov|mp4|m4v|3gp)$/i;
 
+/** When the phone says the in-app shot was taken, if that's plausible (just now); otherwise now. */
+function captureTime(v: unknown): Date {
+  const now = Date.now();
+  const t = typeof v === "string" ? new Date(v).getTime() : NaN;
+  return Number.isFinite(t) && t <= now + 60_000 && t >= now - 10 * 60_000 ? new Date(t) : new Date(now);
+}
+
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Not logged in" }, { status: 401 });
-  const { originalUrl, ticket, deviceFix } = (await request.json()) as { originalUrl?: string; ticket?: string; deviceFix?: unknown };
+  const { originalUrl, ticket, deviceFix, inAppCamera, capturedAt } = (await request.json()) as {
+    originalUrl?: string; ticket?: string; deviceFix?: unknown; inAppCamera?: unknown; capturedAt?: unknown;
+  };
   if (!ticket || !(await verifyTicket(ticket, user.id, new Date()))) {
     return NextResponse.json({ error: "Game closed" }, { status: 403 });
   }
@@ -26,7 +35,7 @@ export async function POST(request: Request) {
   const media = VIDEO_EXT.test(new URL(originalUrl).pathname) ? "video" : "photo";
   try {
     const result = await processSubmission(
-      { userId: user.id, originalUrl, media, deviceFix: parseDeviceFix(deviceFix) },
+      { userId: user.id, originalUrl, media, deviceFix: parseDeviceFix(deviceFix), inAppCamera: inAppCamera === true ? { capturedAt: captureTime(capturedAt) } : null },
       {
         db: getDb(),
         fetchBlob,

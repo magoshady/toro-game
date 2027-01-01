@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { readMetadata, evaluateMetadata, NO_CAMERA_REASON } from "@/lib/judge/metadata";
+import { readMetadata, evaluateMetadata, inAppCameraMeta, NO_CAMERA_REASON } from "@/lib/judge/metadata";
 import { fakePhonePhoto } from "../helpers/photo";
 
 const ctx = { playerKnownModels: [] as string[] };
@@ -120,5 +120,15 @@ describe("evaluateMetadata", () => {
   it("does not flag a known phone", () => {
     const r = evaluateMetadata({ ...iphone, DateTimeOriginal: "2027:03:14 10:00:00" }, { playerKnownModels: ["Apple iPhone 15 Pro"] });
     expect(r).toMatchObject({ ok: true, flags: [] });
+  });
+});
+
+describe("inAppCameraMeta", () => {
+  it("dates a game-camera shot by when it was taken, in Sydney time", () => {
+    const r = inAppCameraMeta(new Date("2027-03-01T02:30:00Z"));
+    expect(r).toMatchObject({ ok: true, takenAtLocal: "2027-03-01 13:30:00", make: "", model: "", lat: null, lng: null, flags: [] });
+  });
+  it("refuses a shot outside the game year", () => {
+    expect(inAppCameraMeta(new Date("2026-12-31T12:00:00Z"))).toMatchObject({ ok: false });
   });
 });

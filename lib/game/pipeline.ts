@@ -1,6 +1,6 @@
 import { and, asc, between, eq, inArray, ne, isNotNull, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db";
-import { readMetadata, evaluateMetadata } from "@/lib/judge/metadata";
+import { readMetadata, evaluateMetadata, inAppCameraMeta, NO_CAMERA_REASON } from "@/lib/judge/metadata";
 import { sha256, dHash, hamming, isInformativeHash, SAME_IMAGE_MAX_DISTANCE } from "@/lib/judge/hash";
 import { originalToJpeg } from "@/lib/judge/decode";
 import type { JudgeOutcome, JudgeResult, VideoJudgeResult } from "@/lib/judge/ai";
@@ -26,6 +26,8 @@ export type PipelineInput = {
   userId: number; originalUrl: string; previewUrl?: string; media?: "photo" | "video";
   /** Where the phone was when the player sent it. Used only when the file has no GPS of its own (camera shots taken through the browser never do). */
   deviceFix?: DeviceFix | null;
+  /** Taken with the game's camera button just now (when, per the phone). Such shots carry no camera metadata at all. */
+  inAppCamera?: { capturedAt: Date } | null;
 };
 export type PipelineResult = {
   id: number | null; status: "accepted" | "pending" | "rejected"; reason: string; points?: number;
@@ -216,8 +218,14 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const insert = makeInsert(db, base, "photo");
 
   const tags = await readMetadata(original);
-  const meta = evaluateMetadata(tags, { playerKnownModels: await knownDevices(db, input.userId) });
+  let meta = evaluateMetadata(tags, { playerKnownModels: await knownDevices(db, input.userId) });
   const metadata = JSON.parse(JSON.stringify(tags, (_k, v) => (typeof v === "bigint" ? String(v) : v instanceof Uint8Array ? undefined : v)));
+  // The phone stripped the camera metadata from a shot taken with the game's camera button: that's expected, not a screenshot.
+  const liveShot = !!input.inAppCamera && !meta.ok && meta.reason === NO_CAMERA_REASON && tags._aiMarker !== true;
+  if (liveShot) {
+    meta = inAppCameraMeta(input.inAppCamera!.capturedAt);
+    metadata._capture = "in_app_camera";
+  }
   if (!meta.ok) return insert({ status: "rejected", reason: meta.reason, metadata });
 
   const jpeg = await originalToJpeg(original);

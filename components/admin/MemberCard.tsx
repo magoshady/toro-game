@@ -30,7 +30,7 @@ export function MemberCard({ s, who, highlight, children }: { s: Submission; who
         )}
         <span>{formatSydney(s.takenAtUtc)} Sydney</span>
         <span className="text-xs text-black/50">{s.takenAtUtc ? new Date(s.takenAtUtc).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "no time"}</span>
-        <span className="text-xs">{s.make} {s.model}</span>
+        <span className="text-xs">{s.metadata?._capture === "in_app_camera" ? "📸 Taken with the game's camera" : `${s.make} ${s.model}`}</span>
         <span className="text-xs"><MapLink lat={s.lat} lng={s.lng} /> <LocationSource meta={s.metadata} /></span>
         {s.flags.length > 0 && <span className="text-xs text-alb-red">⚑ {s.flags.join(", ").replaceAll("_", " ")}</span>}
         <p className="text-xs text-black/60">AI: {s.reason}</p>

@@ -1,6 +1,6 @@
 import exifr from "exifr";
 import { PHONE_MAKES, EDITING_SOFTWARE } from "./constants";
-import { zonedToUtc } from "@/lib/time";
+import { zonedToUtc, sydneyLocalString } from "@/lib/time";
 import { GAME_YEAR } from "@/lib/game/year";
 
 export type MetaFlag = "non_phone_make" | "new_device_for_player";
@@ -13,7 +13,7 @@ export type MetaResult =
 type Tags = Record<string, unknown>;
 
 export const NO_CAMERA_REASON =
-  "No camera metadata — looks like a screenshot, download or chat-forwarded copy. Upload the original from your camera roll.";
+  "No camera metadata — looks like a screenshot, download or chat-forwarded copy. Upload the original from your camera roll, or shoot it with 📸 Take a photo in the game.";
 
 const AI_MARKERS = /trainedalgorithmicmedia|compositesynthetic/i;
 
@@ -54,6 +54,18 @@ function gpsUtc(tags: Tags): Date | null {
   if (!dm || !Array.isArray(time) || time.length < 3) return null;
   const [h, mi, s] = time.map(Number);
   return new Date(Date.UTC(Number(dm[1]), Number(dm[2]) - 1, Number(dm[3]), h, mi, Math.floor(s)));
+}
+
+/**
+ * A photo taken with the game's own camera button. Phones strip everything from those shots (no make, model, date or GPS),
+ * so the moment it was taken stands in for the date; where comes from the phone's location. The AI judge still checks it.
+ */
+export function inAppCameraMeta(takenAtUtc: Date): MetaResult {
+  if (Number(sydneyLocalString(takenAtUtc).slice(0, 4)) !== GAME_YEAR) {
+    return { ok: false, reason: `Only photos taken in ${GAME_YEAR} count.` };
+  }
+  // Empty make/model on purpose: keeps "new phone for this player" checks about real cameras only.
+  return { ok: true, takenAtLocal: sydneyLocalString(takenAtUtc), takenAtUtc, make: "", model: "", lat: null, lng: null, flags: [] };
 }
 
 export function evaluateMetadata(tags: Tags, ctx: { playerKnownModels: string[] }): MetaResult {

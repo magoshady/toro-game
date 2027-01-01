@@ -18,6 +18,16 @@ export function zonedToUtc(y: number, mo: number, d: number, h: number, mi: numb
   return new Date(utc);
 }
 
+/** UTC instant → Sydney wall clock as "YYYY-MM-DD HH:MM:SS" (the same shape as a photo's own date taken). */
+export function sydneyLocalString(d: Date, tz = TIMEZONE): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(d);
+  const p = (t: string) => parts.find((x) => x.type === t)!.value;
+  return `${p("year")}-${p("month")}-${p("day")} ${p("hour")}:${p("minute")}:${p("second")}`;
+}
+
 export function formatSydney(d: Date | string | null | undefined): string {
   if (!d) return "—";
   return new Intl.DateTimeFormat("en-AU", {

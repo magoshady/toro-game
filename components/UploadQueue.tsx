@@ -17,6 +17,8 @@ type Item = {
   noLocation?: boolean;
 };
 
+/** camera: taken with the game's own camera button. */
+type Job = { key: string; file: File; camera: boolean };
 type Fix = { lat: number; lng: number; accuracyM: number; at: string };
 type LocState = "unknown" | "ok" | "denied" | "unavailable";
 
@@ -51,8 +53,8 @@ const uploadName = (f: File) => {
 export function UploadQueue({ userId }: { userId: number }) {
   const [items, setItems] = useState<Item[]>([]);
   const busy = useRef(false);
-  const queue = useRef<{ key: string; file: File }[]>([]);
-  const fileStore = useRef(new Map<string, File>());
+  const queue = useRef<Job[]>([]);
+  const fileStore = useRef(new Map<string, Job>());
   const fixes = useRef(new Map<string, Promise<{ fix: Fix | null; state: LocState }>>());
   const [locState, setLocState] = useState<LocState>("unknown");
 
@@ -65,7 +67,7 @@ export function UploadQueue({ userId }: { userId: number }) {
 
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
-  async function processOne(key: string, file: File) {
+  async function processOne({ key, file, camera }: Job) {
     try {
       if (/\.dng$/i.test(file.name) || /dng/i.test(file.type)) {
         throw new Error("RAW (DNG) photos can't be judged — turn off ProRAW for these shots, or export this one as JPEG.");
@@ -93,7 +95,10 @@ export function UploadQueue({ userId }: { userId: number }) {
       const res = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ originalUrl: original.url, ticket, deviceFix: loc.fix }),
+        body: JSON.stringify({
+          originalUrl: original.url, ticket, deviceFix: loc.fix,
+          ...(camera ? { inAppCamera: true, capturedAt: new Date(file.lastModified || Date.now()).toISOString() } : {}),
+        }),
       });
       const body = await res.json().catch(() => ({ error: res.status === 504 ? "The judge took too long — try this photo again." : "Something went wrong — try again." }));
       if (!res.ok) throw new Error(body.error ?? "Something went wrong");
@@ -107,39 +112,42 @@ export function UploadQueue({ userId }: { userId: number }) {
     if (busy.current) return;
     busy.current = true;
     while (queue.current.length) {
-      const next = queue.current.shift()!;
-      await processOne(next.key, next.file);
+      await processOne(queue.current.shift()!);
     }
     busy.current = false;
   }
 
-  function onFiles(files: FileList | null) {
+  function onFiles(files: FileList | null, camera = false) {
     if (!files?.length) return;
-    const added = Array.from(files).map((file) => ({ key: `${Date.now()}-${Math.random()}`, file }));
+    const added: Job[] = Array.from(files).map((file) => ({ key: `${Date.now()}-${Math.random()}`, file, camera }));
     // One location reading per batch, taken now (right after the shot), while uploads run.
     const fix = getFix();
     added.forEach(({ key }) => fixes.current.set(key, fix));
     setItems((xs) => [...added.map(({ key, file }) => ({ key, name: file.name, stage: "queued" as const })), ...xs]);
-    added.forEach(({ key, file }) => fileStore.current.set(key, file));
+    added.forEach((job) => fileStore.current.set(job.key, job));
     queue.current.push(...added);
     void drain();
   }
 
   function retry(key: string) {
-    const file = fileStore.current.get(key);
-    if (!file) return;
+    const job = fileStore.current.get(key);
+    if (!job) return;
     patch(key, { stage: "queued", reason: undefined, status: undefined, points: undefined, alreadyScored: undefined, noLocation: undefined });
-    queue.current.push({ key, file });
+    queue.current.push(job);
     void drain();
   }
 
   return (
     <div className="flex flex-col gap-4">
+      <label className="cursor-pointer rounded-2xl bg-alb-gold p-6 text-center text-alb-navy shadow-sm active:scale-[0.99] transition">
+        <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFiles(e.target.files, true); e.target.value = ""; }} />
+        <span className="font-display text-4xl block">📸 TAKE A PHOTO</span>
+        <span className="text-sm text-alb-navy/70">Opens your camera. Allow location when asked, so it counts where you took it.</span>
+      </label>
       <label className="cursor-pointer rounded-2xl border-2 border-dashed border-alb-celeste bg-white p-8 text-center hover:bg-alb-gold/10">
         <input type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple className="hidden" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
         <span className="font-display text-4xl block">SEND A SIGHTING</span>
         <span className="text-sm text-black/60">Tap to choose photos or videos (originals from your camera roll, videos up to 90 s). You can pick several.</span>
-        <span className="mt-2 block text-xs text-black/50">📍 Allow location when asked, so photos you take here keep where they were taken.</span>
       </label>
       {locState === "denied" && (
         <p className="rounded-xl bg-amber-100 p-3 text-sm text-alb-navy">
