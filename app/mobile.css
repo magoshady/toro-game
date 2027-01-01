@@ -1,0 +1,28 @@
+/*
+ * Phone and saved-app (Home Screen) fixes. Loaded after globals.css, so these win over its body rules.
+ * Colours are written out because this file is not processed with the Tailwind theme.
+ */
+
+/* Navy behind everything: the area under the Home Screen bar, overscroll and any gap iOS leaves at the
+   bottom of a saved app all match the header and tab bar instead of showing a light strip. */
+html {
+  background-color: #0b1f3f;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  min-height: 100dvh;
+  overflow-x: clip;
+  background-color: #f7fbff;
+  /* A fixed background repaints on every scroll frame on phones. */
+  background-attachment: scroll;
+}
+
+/* Taps respond at once (no double-tap-zoom wait). */
+a, button, summary, label, select, input, textarea { touch-action: manipulation; }
+
+/* iOS zooms into any field under 16px when it is tapped, and the page stays zoomed. */
+@media (max-width: 639px) {
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]), select, textarea { font-size: 16px; }
+}

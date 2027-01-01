@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Big_Shoulders } from "next/font/google";
 import "./globals.css";
+import "./mobile.css";
 
 const display = Big_Shoulders({ variable: "--font-display-face", subsets: ["latin"], weight: ["800", "900"] });
 const body = Archivo({ variable: "--font-body", subsets: ["latin"] });
