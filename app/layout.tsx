@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   // Saved to the iPhone Home Screen, it opens full screen with no Safari bars. The header pads for the status bar.
   appleWebApp: { capable: true, title: "Albiceleste", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  // Older iPhones only read the apple- tag, newer ones the manifest; send both.
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b1f3f", width: "device-width", initialScale: 1, viewportFit: "cover" };
