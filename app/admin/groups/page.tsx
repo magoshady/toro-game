@@ -38,7 +38,8 @@ export default async function GroupsPage() {
             <input type="hidden" name="identityId" value={identity.id} />
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
               {members.map(({ s, who }) => (
-                <MemberCard key={s.id} s={s} who={who} highlight={identity.winnerSubmissionId === s.id}>
+                <MemberCard key={s.id} s={s} who={who} highlight={identity.winnerSubmissionId === s.id}
+                  outscored={identity.status === "awarded" && identity.winnerSubmissionId != null && identity.winnerSubmissionId !== s.id}>
                   <label className="flex items-center gap-2 font-semibold mt-1 min-h-11 rounded-lg bg-alb-gold/15 px-3 cursor-pointer">
                     <input className="h-5 w-5 accent-alb-navy" type="radio" name="submissionId" value={s.id} defaultChecked={identity.winnerSubmissionId === s.id} required />
                     Points go here
