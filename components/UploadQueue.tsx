@@ -22,6 +22,15 @@ type Job = { key: string; file: File; camera: boolean };
 type Fix = { lat: number; lng: number; accuracyM: number; at: string };
 type LocState = "unknown" | "ok" | "denied" | "unavailable";
 
+/** Remembered on this phone (not a cookie): the player has allowed location here before, and has seen the tip on keeping it allowed. */
+const LOC_OK_KEY = "alb-location-ok";
+const LOC_TIP_KEY = "alb-location-tip-seen";
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
+};
+const isIOS = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
+
 /** Asks the phone where it is. Photos taken with the camera from a web page carry no GPS, so this is how they get a location. */
 function getFix(): Promise<{ fix: Fix | null; state: LocState }> {
   if (typeof navigator === "undefined" || !("geolocation" in navigator)) return Promise.resolve({ fix: null, state: "unavailable" });
@@ -57,13 +66,25 @@ export function UploadQueue({ userId }: { userId: number }) {
   const fileStore = useRef(new Map<string, Job>());
   const fixes = useRef(new Map<string, Promise<{ fix: Fix | null; state: LocState }>>());
   const [locState, setLocState] = useState<LocState>("unknown");
+  const [allowedBefore, setAllowedBefore] = useState(false);
+  const [showTip, setShowTip] = useState(false);
 
   useEffect(() => {
-    // If location is already allowed, nothing to say; if it's blocked, say so before they start.
+    // Nothing here asks for location: the phone only asks when a photo is sent. This just reads what's already known.
+    setAllowedBefore(store.get(LOC_OK_KEY) === "1");
     navigator.permissions?.query({ name: "geolocation" as PermissionName })
       .then((p) => { if (p.state === "denied") setLocState("denied"); else if (p.state === "granted") setLocState("ok"); })
       .catch(() => {});
   }, []);
+
+  function noteLocation(state: LocState) {
+    setLocState(state);
+    if (state !== "ok") return;
+    store.set(LOC_OK_KEY, "1");
+    setAllowedBefore(true);
+    // iPhones ask again each visit unless the site is set to Allow; say how, once.
+    if (isIOS() && store.get(LOC_TIP_KEY) !== "1") setShowTip(true);
+  }
 
   const patch = (key: string, p: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -91,7 +112,7 @@ export function UploadQueue({ userId }: { userId: number }) {
 
       patch(key, { stage: "checking" });
       const loc = await (fixes.current.get(key) ?? getFix());
-      setLocState(loc.state);
+      noteLocation(loc.state);
       const res = await fetch("/api/submissions", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -142,13 +163,19 @@ export function UploadQueue({ userId }: { userId: number }) {
       <label className="cursor-pointer rounded-2xl bg-alb-gold p-6 text-center text-alb-navy shadow-sm active:scale-[0.99] transition">
         <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { onFiles(e.target.files, true); e.target.value = ""; }} />
         <span className="font-display text-4xl block">📸 TAKE A PHOTO</span>
-        <span className="text-sm text-alb-navy/70">Opens your camera. Allow location when asked, so it counts where you took it.</span>
+        <span className="text-sm text-alb-navy/70">{allowedBefore ? "Opens your camera." : "Opens your camera. Allow location when asked, so it counts where you took it."}</span>
       </label>
       <label className="cursor-pointer rounded-2xl border-2 border-dashed border-alb-celeste bg-white p-8 text-center hover:bg-alb-gold/10">
         <input type="file" accept="image/*,video/*,.heic,.heif,.mov,.mp4" multiple className="hidden" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} />
         <span className="font-display text-4xl block">SEND A SIGHTING</span>
         <span className="text-sm text-black/60">Tap to choose photos or videos (originals from your camera roll, videos up to 90 s). You can pick several.</span>
       </label>
+      {showTip && (
+        <div className="rounded-xl bg-white p-3 text-sm text-alb-navy shadow-sm flex gap-3 items-start">
+          <p className="flex-1">📍 Tired of Safari asking for your location? Tap <strong>aA</strong> in the address bar → Website Settings → Location → <strong>Allow</strong>. For the Home Screen app: Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using the App.</p>
+          <button className="underline shrink-0" onClick={() => { store.set(LOC_TIP_KEY, "1"); setShowTip(false); }}>Got it</button>
+        </div>
+      )}
       {locState === "denied" && (
         <p className="rounded-xl bg-amber-100 p-3 text-sm text-alb-navy">
           📍 Location is blocked for this site, so photos taken with the camera here will have no location. On iPhone: Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using the App. On Android: tap the icon next to the address bar → Permissions → Location → Allow. Then reload.
