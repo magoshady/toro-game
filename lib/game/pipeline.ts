@@ -278,7 +278,7 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const sameAsRejected = near.find((o) => o.status === "rejected" && o.d <= SAME_IMAGE_MAX_DISTANCE);
   const lookalike = near.find((o) => o.status !== "rejected");
   const dupRow = sameAsRejected ?? lookalike;
-  const dup: DupHit | null = dupRow
+  const dupHit: DupHit | null = dupRow
     ? { flag: sameAsRejected ? "same_image_as_rejected" : "looks_like_another_photo", id: dupRow.id, who: await usernameOf(db, dupRow.userId), rejected: dupRow.status === "rejected" }
     : null;
 
@@ -289,7 +289,7 @@ export async function processSubmission(input: PipelineInput, deps: PipelineDeps
   const loc = chooseLocation(meta, meta.takenAtUtc, input.deviceFix);
   const checks = collectChecks({
     tags, make: meta.make, file: { lat: meta.lat, lng: meta.lng }, takenAtUtc: meta.takenAtUtc, fix: input.deviceFix,
-    receivedAt: input.receivedAt ?? null, trusted: liveShot, userAgent: input.userAgent, dup,
+    receivedAt: input.receivedAt ?? null, trusted: liveShot, userAgent: input.userAgent, dup: dupHit,
   });
   const fullMeta = { ...metadata, _location: loc.note, _checks: checksNote(checks, input.deviceFix) };
   const common = {
