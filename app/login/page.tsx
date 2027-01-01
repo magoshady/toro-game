@@ -1,7 +1,11 @@
+import { redirect } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { currentUser } from "@/lib/auth/session";
 import { LoginForm } from "./LoginForm";
 
-export default function LoginPage() {
+/** A player who is already signed in goes straight to Submit, the game's home page. */
+export default async function LoginPage() {
+  if (await currentUser()) redirect("/submit");
   return (
     <main className="flex-1 bg-alb-navy text-white flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <div className="alb-stripes h-2" aria-hidden />
