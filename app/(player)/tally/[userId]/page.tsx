@@ -28,7 +28,7 @@ export default async function PlayerPointsPage({ params }: { params: Promise<{ u
       <p className="text-sm text-black/60">{rows.length} {rows.length === 1 ? "sighting" : "sightings"}, most random first.</p>
       <ul className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {rows.map(({ s, i }) => (
-          <VerdictCard key={s.id} id={s.id} outcome={{ label: "Points!", tone: "win", points: s.points ?? 1 }} reason={s.reason}
+          <VerdictCard key={s.id} id={s.id} outcome={s.points === 0 ? { label: "No point", tone: "lose", note: "The admin set this sighting to 0 points." } : { label: "Points!", tone: "win", points: s.points ?? 1 }} reason={s.reason}
             takenAtUtc={s.takenAtUtc} label={i.label} device={s.make ? `${s.make} ${s.model}` : null} media={s.media} durationS={s.durationS} />
         ))}
       </ul>

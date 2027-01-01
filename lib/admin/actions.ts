@@ -3,7 +3,7 @@ import { schema, type DB } from "@/lib/db";
 import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
 import { attachToIdentity, refreshIdentity } from "@/lib/game/pipeline";
-import { isValidPoints } from "@/lib/game/points";
+import { isValidAdminPoints, isValidPoints } from "@/lib/game/points";
 import { setResultsRevealed } from "@/lib/game/settings";
 import type { IdentityKind } from "@/lib/db/schema";
 
@@ -91,7 +91,7 @@ export async function overrideVerdict(
 ) {
   assertAdmin(actor);
   if (!reason.trim()) throw new Error("Give the player a reason");
-  if (points != null && !isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
+  if (points != null && !isValidAdminPoints(points)) throw new Error("Points must be a whole number from 0 to 5");
   await db.transaction(async (tx) => {
     const s = await submissionRow(tx, submissionId);
     const oldIdentity = s.identityId;
@@ -113,10 +113,10 @@ export async function overrideVerdict(
   });
 }
 
-/** Admin changes how many points (1–5) an accepted sighting is worth. */
+/** Admin changes how many points (0–5) an accepted sighting is worth. */
 export async function setPoints(db: DB, actor: SessionUser, submissionId: number, points: number, note?: string) {
   assertAdmin(actor);
-  if (!isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
+  if (!isValidAdminPoints(points)) throw new Error("Points must be a whole number from 0 to 5");
   await db.transaction(async (tx) => {
     const s = await submissionRow(tx, submissionId);
     if (s.status !== "accepted") throw new Error("Only accepted sightings have points — accept it first");

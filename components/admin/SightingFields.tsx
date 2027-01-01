@@ -17,11 +17,11 @@ export function SightingFields({ label, kind, points, required }: { label?: stri
 }
 
 export function PointsSelect({ points, className = field }: { points?: number; className?: string }) {
-  const value = points && points >= 1 && points <= 5 ? String(points) : "";
+  const value = points != null && Number.isInteger(points) && points >= 0 && points <= 5 ? String(points) : "";
   return (
     <select name="points" defaultValue={value} className={`${className} !w-auto`} aria-label="Points">
       <option value="">AI pts</option>
-      {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} pt{n > 1 ? "s" : ""}</option>)}
+      {[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} pt{n === 1 ? "" : "s"}</option>)}
     </select>
   );
 }

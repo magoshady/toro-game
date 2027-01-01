@@ -8,6 +8,8 @@ describe("photoOutcome", () => {
   it("pending without identity → still judging", () => expect(photoOutcome(sub(1, "pending"), null).label).toBe("Judging"));
   it("winner of an awarded group → its points", () =>
     expect(photoOutcome(sub(1, "accepted", 9, 4), { status: "awarded", winnerSubmissionId: 1 })).toMatchObject({ label: "Points!", points: 4 }));
+  it("winner the admin set to 0 → no point, explained", () =>
+    expect(photoOutcome(sub(1, "accepted", 9, 0), { status: "awarded", winnerSubmissionId: 1 })).toMatchObject({ label: "No point", note: "The admin set this sighting to 0 points." }));
   it("unsettled group → still judging", () =>
     expect(photoOutcome(sub(1, "accepted", 9), { status: "pending", winnerSubmissionId: 1 }).label).toBe("Judging"));
   it("someone else won it → no point, explained", () => {

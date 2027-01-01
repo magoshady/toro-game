@@ -8,6 +8,10 @@ const body = Archivo({ variable: "--font-body", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Modo Albiceleste",
   description: "Spot · Snap · Score — the 2027 hunt for Argentina football sightings. The more random, the more points.",
+  applicationName: "Modo Albiceleste",
+  // Saved to the iPhone Home Screen, it opens full screen with no Safari bars. The header pads for the status bar.
+  appleWebApp: { capable: true, title: "Albiceleste", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = { themeColor: "#0b1f3f", width: "device-width", initialScale: 1, viewportFit: "cover" };

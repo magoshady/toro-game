@@ -153,9 +153,16 @@ describe("setting points (Review Focus 4)", () => {
     expect(log).toMatchObject({ action: "set_points", after: { points: 4 }, note: "Funnier than the AI thought" });
   });
 
-  it("refuses points outside 1–5 or not whole", async () => {
+  it("refuses points outside 0–5 or not whole", async () => {
     const s = await sub(player.id, "2027-05-01T00:00:00Z", null);
-    for (const p of [0, 6, 2.5]) await expect(setPoints(db, admin, s.id, p)).rejects.toThrow("Points must be a whole number from 1 to 5");
+    for (const p of [-1, 6, 2.5, NaN]) await expect(setPoints(db, admin, s.id, p)).rejects.toThrow("Points must be a whole number from 0 to 5");
+  });
+
+  it("lets the admin set an accepted sighting to 0 points", async () => {
+    const s = await sub(player.id, "2027-05-01T00:00:00Z", null);
+    await setPoints(db, admin, s.id, 0);
+    const [row] = await db.select().from(schema.submissions).where(eq(schema.submissions.id, s.id));
+    expect(row.points).toBe(0);
   });
 
   it("refuses points on a photo that isn't accepted", async () => {

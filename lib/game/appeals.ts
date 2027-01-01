@@ -4,7 +4,7 @@ import { assertAdmin, type SessionUser } from "@/lib/auth/guards";
 import { writeAudit } from "@/lib/audit";
 import { photoOutcome } from "./outcome";
 import { attachToIdentity, clampPoints, refreshIdentity } from "./pipeline";
-import { isValidPoints } from "./points";
+import { isValidAdminPoints } from "./points";
 import type { IdentityKind } from "@/lib/db/schema";
 
 async function outcomeOf(db: Pick<DB, "select">, submissionId: number) {
@@ -42,7 +42,7 @@ export async function resolveAppeal(
 ) {
   assertAdmin(admin);
   if (!response.trim()) throw new Error("Write a reply for the player");
-  if (points != null && !isValidPoints(points)) throw new Error("Points must be a whole number from 1 to 5");
+  if (points != null && !isValidAdminPoints(points)) throw new Error("Points must be a whole number from 0 to 5");
   await db.transaction(async (tx) => {
     const [appeal] = await tx.select().from(schema.appeals).where(and(eq(schema.appeals.id, appealId), eq(schema.appeals.status, "open")));
     if (!appeal) throw new Error("Appeal not found or already decided");
@@ -50,7 +50,7 @@ export async function resolveAppeal(
 
     if (decision === "upheld") {
       if (s.status === "accepted" && s.identityId) {
-        if (points != null) await tx.update(schema.submissions).set({ points: clampPoints(points) }).where(eq(schema.submissions.id, s.id));
+        if (points != null) await tx.update(schema.submissions).set({ points }).where(eq(schema.submissions.id, s.id));
         await tx.update(schema.identities)
           .set({ status: "awarded", winnerSubmissionId: s.id, decidedBy: admin.id, decidedAt: new Date(), decisionNote: `Appeal: ${response}` })
           .where(eq(schema.identities.id, s.identityId));
@@ -60,7 +60,7 @@ export async function resolveAppeal(
         const kind = identity?.kind ?? (ai.kind && ai.kind !== "none" ? (ai.kind as IdentityKind) : "thing");
         if (!label) throw new Error("Name the sighting so it can be grouped");
         const old = s.identityId;
-        const pts = clampPoints(points ?? (ai.points || 1));
+        const pts = points ?? clampPoints(ai.points || 1);
         await tx.update(schema.submissions).set({ status: "accepted", reason: response, identityId: null, flags: [], points: pts }).where(eq(schema.submissions.id, s.id));
         if (old) await refreshIdentity(tx, old);
         await attachToIdentity(tx, s.id, { kind, identity: label, matches_existing: null });

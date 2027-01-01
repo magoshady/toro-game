@@ -52,7 +52,11 @@ export async function overrideAction(_: ActionState, f: FormData) {
 }
 export async function setPointsAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
-  return run(() => admin.setPoints(getDb(), me, num(f, "submissionId"), Number(txt(f, "points"))), "Points saved");
+  const points = pts(f);
+  return run(() => {
+    if (points == null) throw new Error("Pick how many points, 0 to 5");
+    return admin.setPoints(getDb(), me, num(f, "submissionId"), points);
+  }, "Points saved");
 }
 export async function revealAction(_: ActionState, f: FormData) {
   const me = await requireAdmin();
