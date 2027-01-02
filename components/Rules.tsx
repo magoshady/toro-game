@@ -88,7 +88,7 @@ export function Rules({ opensLabel, closesLabel }: { opensLabel: string; closesL
           <ul className="list-disc pl-5 flex flex-col gap-1">
             <li>An AI judge checks every photo and video and <strong>always makes the call</strong>: points or no point, with the reason.</li>
             <li>The admin can change any score. Got <strong>NO POINT</strong> and think it&apos;s wrong? Hit <strong>APPEAL</strong> in My sightings.</li>
-            <li>Uploads open <strong>{opensLabel}</strong> and close <strong>{closesLabel}</strong>. The scoreboard stays secret until the results are announced.</li>
+            <li>Uploads open <strong>{opensLabel}</strong> and close <strong>{closesLabel}</strong>. The Tally tab shows everyone&apos;s points as the game goes. Everyone&apos;s photos open when the results are announced.</li>
           </ul>
         </section>
       </div>
